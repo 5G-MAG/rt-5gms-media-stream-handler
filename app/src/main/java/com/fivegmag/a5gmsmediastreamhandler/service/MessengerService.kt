@@ -10,7 +10,9 @@ import androidx.media3.common.util.UnstableApi
 import com.fivegmag.a5gmscommonlibrary.models.ServiceListEntry
 
 class MessengerService(
-    private val context: Context
+    private val context: Context,
+    /** The package of the Media Session Handler, see MediaSessionHandlerPackage.resolve() */
+    private val mediaSessionHandlerPackage: String = MediaSessionHandlerPackage.resolve(context)
 ) {
 
     companion object {
@@ -49,10 +51,7 @@ class MessengerService(
     fun bind(onConnectionToMediaSessionHandlerEstablished: () -> (Unit)) {
         try {
             val intent = Intent()
-            intent.component = ComponentName(
-                "com.fivegmag.a5gmsmediasessionhandler",
-                "com.fivegmag.a5gmsmediasessionhandler.service.MediaSessionHandlerMessengerService"
-            )
+            intent.component = ComponentName(mediaSessionHandlerPackage, MediaSessionHandlerPackage.SERVICE_CLASS)
             if (context.bindService(intent, messengerConnection, Context.BIND_AUTO_CREATE)) {
                 Log.i(
                     TAG,

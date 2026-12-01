@@ -28,6 +28,24 @@ Moreover, a `MediaSessionHandlerAdapter` establishes a Messenger connection to
 the [Media Session Handler](https://github.com/5G-MAG/rt-5gms-media-session-handler). The 5GMSd
 Media Stream Handler is included as an Android library by 5GMSd-Aware Application.
 
+### Which Media Session Handler the library connects to
+
+How a Media Session Handler is packaged is not specified by 3GPP; the following is an implementation choice.
+The Media Session Handler is either embedded in the application (its library `com.fivegmag:a5gmsmediasessionhandler`
+is a dependency of the application) or it is the standalone application `com.fivegmag.a5gmsmediasessionhandler`.
+`MediaSessionHandlerAdapter.initialize(context, ...)` chooses the package as follows:
+
+1. `MediaSessionHandlerAdapter.mediaSessionHandlerPackage`, if set before `initialize()`.
+2. Else the package of `context`, if it contains the Messenger service of the Media Session Handler (embedded).
+3. Else the standalone package `com.fivegmag.a5gmsmediasessionhandler`.
+
+The default (2, then 3) means that an application that embeds the library needs no second app and no code, and an
+application without the library keeps working with the standalone application as before. If both are present the embedded
+one wins, because the application does not then depend on another app being installed. To use the standalone application from
+an application that embeds the library, set `mediaSessionHandlerPackage = MediaSessionHandlerPackage.STANDALONE_PACKAGE`.
+The manifest of this library keeps the `<queries>` entry for the standalone package (package visibility, Android 11 and later);
+the own package is always visible. The package in use is logged with the tag `5GMS-MediaSessionHandlerAdapter`.
+
 ## Downloading
 
 Release versions can be downloaded from

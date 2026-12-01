@@ -12,17 +12,18 @@ object ServiceUrlPayloads {
 
 /**
  * The request of a 3GPP Service URL by the URL handler of the Media Session Handler (TS 26.512 V19.3.0 clause 4.8.3.1). The intent goes to the
- * Media Session Handler's package, so that no browser is offered for the https URL. The Messenger of this Media Stream Handler instance names its
+ * Media Session Handler's package (see MediaSessionHandlerPackage), so that no browser is offered for the https URL. The Messenger of this Media Stream Handler instance names its
  * media delivery session context (the launch is then the one of LAUNCH_SERVICE_URL); the HTTP status of clause 4.8.3.4 is the extra
  * SessionHandlerBundleKeys.HTTP_RESPONSE_CODE of the activity result.
  */
 object ServiceUrlIntents {
-    const val MEDIA_SESSION_HANDLER_PACKAGE = "com.fivegmag.a5gmsmediasessionhandler"
+    /** The package of the standalone Media Session Handler, the default of [request] */
+    const val MEDIA_SESSION_HANDLER_PACKAGE = MediaSessionHandlerPackage.STANDALONE_PACKAGE
 
-    fun request(serviceUrl: String, invoker: Messenger?): Intent {
+    fun request(serviceUrl: String, invoker: Messenger?, mediaSessionHandlerPackage: String = MEDIA_SESSION_HANDLER_PACKAGE): Intent {
         val intent = Intent(Intent.ACTION_VIEW)
         intent.data = Uri.parse(serviceUrl)
-        intent.setPackage(MEDIA_SESSION_HANDLER_PACKAGE)
+        intent.setPackage(mediaSessionHandlerPackage)
         if (invoker != null) intent.putExtra(SessionHandlerBundleKeys.LAUNCH_CLIENT_MESSENGER, invoker)
         return intent
     }

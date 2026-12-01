@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.*
+import android.util.Log
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -38,6 +39,7 @@ import com.fivegmag.a5gmsmediastreamhandler.service.GeneralSessionListener
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistanceListener
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistancePayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.PlayerCapabilityPayloads
+import com.fivegmag.a5gmsmediastreamhandler.service.MediaSessionHandlerPackage
 import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlIntents
 import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlPayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.IncomingMessageHandler
@@ -51,6 +53,7 @@ class MediaSessionHandlerAdapter() {
     }
 
     private lateinit var context: Context
+    private var resolvedMediaSessionHandlerPackage = MediaSessionHandlerPackage.STANDALONE_PACKAGE
     private lateinit var messengerService: MessengerService
     private lateinit var consumptionReportingController: ConsumptionReportingController
     private lateinit var qoeMetricsReportingController: QoEMetricsReportingController
@@ -60,6 +63,13 @@ class MediaSessionHandlerAdapter() {
     private val utils = Utils()
     private val exoPlayerAdapter = ExoPlayerAdapter()
     private val playerCapabilities = PlayerCapabilities()
+
+    /**
+     * The package that runs the Media Session Handler. Null (default): the package of the context given to initialize() when the Media Session
+     * Handler library is embedded in it, else the standalone application (see MediaSessionHandlerPackage). Set before initialize() to address
+     * a specific package, for example MediaSessionHandlerPackage.STANDALONE_PACKAGE to use the standalone application although one is embedded.
+     */
+    var mediaSessionHandlerPackage: String? = null
 
     /**
      * API endpoint to initialize Media Session handling. Connects to the Media Session Handler and calls the provided callback function afterwards
@@ -74,6 +84,8 @@ class MediaSessionHandlerAdapter() {
         onConnectionToMediaSessionHandlerEstablished: () -> (Unit)
     ) {
         this.context = context
+        resolvedMediaSessionHandlerPackage = MediaSessionHandlerPackage.resolve(context, mediaSessionHandlerPackage)
+        Log.i(TAG, "Media Session Handler package: $resolvedMediaSessionHandlerPackage")
 
         outgoingMessageHandler = OutgoingMessageHandler()
         incomingMessageHandler = IncomingMessageHandler()
@@ -115,7 +127,7 @@ class MediaSessionHandlerAdapter() {
 
         registerAccessNetworkCallback()
 
-        messengerService = MessengerService(this.context)
+        messengerService = MessengerService(this.context, resolvedMediaSessionHandlerPackage)
         messengerService.initialize(incomingMessageHandler, outgoingMessageHandler)
         messengerService.bind(onConnectionToMediaSessionHandlerEstablished)
     }
@@ -199,7 +211,7 @@ class MediaSessionHandlerAdapter() {
      * HTTP_RESPONSE_CODE of the result is the HTTP status (clause 4.8.3.4), see ServiceUrlIntents.statusOf(). Playback is triggered in this instance.
      */
     fun serviceUrlIntent(serviceUrl: String): Intent =
-        ServiceUrlIntents.request(serviceUrl, outgoingMessageHandler.clientMessenger())
+        ServiceUrlIntents.request(serviceUrl, outgoingMessageHandler.clientMessenger(), resolvedMediaSessionHandlerPackage)
 
     /** getBDTInfo(), table 11.3.1.1-1; the return value (table 11.3.1.1-2) goes to the DynamicPolicyListener */
     fun getBDTInfo(sessionId: String, serviceOperationPointReference: String) = outgoingMessageHandler.sendClientApiRequest(

@@ -43,6 +43,13 @@ class ServiceUrlIntentsUnitTest {
         verify(exactly = 1) { anyConstructed<Intent>().putExtra(SessionHandlerBundleKeys.LAUNCH_CLIENT_MESSENGER, messenger as android.os.Parcelable) }
     }
 
+    // the package of the request is the one that runs the Media Session Handler, for example the own package of an embedding application
+    @Test
+    fun theRequestGoesToTheGivenPackage() {
+        ServiceUrlIntents.request("https://launch.3gppservices.org/ms/svc-1", null, "org.example.ott")
+        verify(exactly = 1) { anyConstructed<Intent>().setPackage("org.example.ott") }
+    }
+
     @Test
     fun anInvokerWithNoMessengerPutsNoMessengerInTheRequest() {
         ServiceUrlIntents.request("https://launch.3gppservices.org/ms/svc-1", null)
