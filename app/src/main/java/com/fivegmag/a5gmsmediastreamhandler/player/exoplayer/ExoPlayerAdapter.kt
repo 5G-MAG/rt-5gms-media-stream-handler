@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.util.EventLogger
 import androidx.media3.ui.PlayerView
 import com.fivegmag.a5gmscommonlibrary.helpers.ContentTypes
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerErrorReasons
+import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerMediaTypes
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerNotificationEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerStates
 import com.fivegmag.a5gmscommonlibrary.helpers.PlayerStates
@@ -58,10 +59,18 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     // the Service Operation Points of the manifest and the one that is operative (table 13.2.6-2); a change is the notification OPERATION_POINT_CHANGED
     @Volatile private var callbackHandler: android.os.Handler? = null
-    private val serviceOperationPoints = ServiceOperationPoints { reference ->
-        val announce = Runnable { notifier?.notify(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, serviceOperationPointReference = reference) }
-        callbackHandler?.post(announce) ?: announce.run()
+    private fun onPlayerThread(block: () -> Unit) {
+        val handler = callbackHandler
+        if (handler != null) handler.post(block) else block()
     }
+
+    private val serviceOperationPoints = ServiceOperationPoints(
+        onServiceDescription = { event -> onPlayerThread { notifier?.notify(event) } },
+        onChanged = { reference -> onPlayerThread { notifier?.notify(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, serviceOperationPointReference = reference) } }
+    )
+
+    // the notifications about the media and the buffer (SOURCE_INITIALIZED, AVAILABLE_MEDIA_CHANGED, BUFFER_EMPTY, BUFFER_LOADED, AST_IN_FUTURE)
+    private var mediaNotifier: MediaPlayerMediaNotifier? = null
 
     // the download and store function (clause 13.2.3.7A); the executors are those of the downloads of this instance
     private var downloads: MediaDownloads? = null
@@ -364,6 +373,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         playerInstance.addAnalyticsListener(EventLogger())
         notifier = MediaPlayerNotifier(playerInstance, { cmcdSessionId }) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
+        mediaNotifier = MediaPlayerMediaNotifier(playerInstance, { cmcdSessionId }) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
+            .also { playerInstance.addListener(it) }
         playerInstance.addListener(serviceDescriptionEventListener())
         playerInstance.addAnalyticsListener(transportConnections)
         bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()
@@ -434,6 +445,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         playerListener.newPlaybackSession()
         transportConnections.clear()
         serviceOperationPoints.clear()
+        mediaNotifier?.mediaReset()
 
         val mediaItem: MediaItem
         when (contentType) {
@@ -554,6 +566,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         downloads?.cancelActive()
         transportConnections.clear()
         serviceOperationPoints.clear()
+        mediaNotifier?.mediaReset()
         playerInstance.stop()
         playerInstance.clearMediaItems()
         activeMediaItem = null
@@ -610,8 +623,15 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     // TS 26.512 V19.3.0 table 13.2.6-1: state is one of table 13.2.2-1, averageThroughput is in bit/s, bufferLength, liveLatency and mediaTime are floats in seconds,
     // playbackRate is 1.0 for normal speed
-    override fun getStatusInformation(status: String): Any? {
+    override fun getStatusInformation(status: String): Any? = getStatusInformation(status, null)
+
+    // mediaType: the parameter of mediaSetting and availableMediaOptions (video, audio, subtitle, all); null or all: every media type
+    override fun getStatusInformation(status: String, mediaType: String?): Any? {
         when (status) {
+            StatusInformation.MEDIA_SETTING -> return MediaTypes.settings(playerInstance.currentTracks).filter { mediaType == null || mediaType == MediaPlayerMediaTypes.ALL || it.mediaType == mediaType }
+            StatusInformation.AVAILABLE_MEDIA_OPTIONS -> return MediaTypes.available(playerInstance.currentTracks)
+                .filterKeys { mediaType == null || mediaType == MediaPlayerMediaTypes.ALL || it == mediaType }.values.flatten()
+            StatusInformation.AVAILABLE_SERVICE_DESCRIPTIONS -> return availableServiceDescriptions()
             StatusInformation.STATE -> return getMediaPlayerState()
             StatusInformation.AVERAGE_THROUGHPUT -> return getAverageThroughput()
             StatusInformation.BUFFER_LENGTH -> return getBufferLengthInSeconds()
@@ -625,6 +645,12 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
                 return null
             }
         }
+    }
+
+    // the service descriptions that the application can select with serviceDescriptionId: those of the manifest and those that the settings define
+    private fun availableServiceDescriptions(): List<AvailableServiceDescription> {
+        val declared = serviceOperationPoints.points().associateBy { it.externalIdentifier.toLong() }
+        return (serviceOperationPoints.declaredIds() + serviceDescriptions.map { it.id }).distinct().map { AvailableServiceDescription(it, declared[it]) }
     }
 
     // the minimum of the buffer lengths of the media types; NaN if the presentation has no adaptation sets (no tracks)

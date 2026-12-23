@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.dash.manifest.DashManifest
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerMediaTypes
+import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerNotificationEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.ServiceOperationPointModes
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
@@ -36,6 +37,9 @@ data class ServiceOperationPoint(
     val playerSpecificParameters: Map<String, String> = emptyMap()
 )
 
+/** An entry of availableServiceDescriptions (table 13.2.6-1): the id to select it with, and the Service Operation Point that the manifest declares for it, null for a description that only the settings define */
+data class AvailableServiceDescription(val id: Long, val serviceOperationPoint: ServiceOperationPoint?)
+
 /** A ServiceDescription of the presentation manifest: its id as a number, whether it has a Scope (the player applies it only under that scope) and the point it declares */
 data class DeclaredServiceDescription(val id: Long, val hasScope: Boolean, val point: ServiceOperationPoint)
 
@@ -43,12 +47,18 @@ data class DeclaredServiceDescription(val id: Long, val hasScope: Boolean, val p
  * The Service Operation Points of the Media Player (TS 26.512 V19.3.0 clause 13.2.6): the ServiceDescription elements of the presentation manifest, the
  * one that is operative, and OPERATION_POINT_CHANGED (table 13.2.5-1) to [onChanged] with the external reference identifier of the point that is
  * operative then (null: none) whenever a parameter of a point changes or another point becomes operative, including the first determination.
+ * The service description that becomes operative is SERVICE_DESCRIPTION_SELECTED (none was before) or SERVICE_DESCRIPTION_CHANGED (another was),
+ * which the DASH client announces as it selects or changes a service description.
  *
  * The operative point is the one of the ServiceDescription that the application selected with serviceDescriptionId (clause 13.2.4) if the manifest
  * has it, else the first one that has no Scope (the player applies the descriptions without a Scope, as for client data reporting); none (-1) when
  * there is no such one. Implementation choice, text silent on which point is operative.
  */
-class ServiceOperationPoints(private val onChanged: (String?) -> Unit) {
+class ServiceOperationPoints(
+    /** SERVICE_DESCRIPTION_SELECTED when a service description becomes operative with none before, SERVICE_DESCRIPTION_CHANGED when another one does */
+    private val onServiceDescription: (String) -> Unit = {},
+    private val onChanged: (String?) -> Unit
+) {
     private var declared: List<DeclaredServiceDescription> = emptyList()
     private var selectedId: Long? = null
     private var last: Pair<List<ServiceOperationPoint>, Int>? = null
@@ -89,8 +99,19 @@ class ServiceOperationPoints(private val onChanged: (String?) -> Unit) {
         val before = last
         last = now
         if (before == null && now.first.isEmpty()) return
-        onChanged(now.first.getOrNull(now.second)?.externalIdentifier)
+        val reference = now.first.getOrNull(now.second)?.externalIdentifier
+        onChanged(reference)
+        val previous = before?.let { it.first.getOrNull(it.second)?.externalIdentifier }
+        if (reference != null && reference != previous) {
+            onServiceDescription(
+                if (previous == null) MediaPlayerNotificationEvents.SERVICE_DESCRIPTION_SELECTED else MediaPlayerNotificationEvents.SERVICE_DESCRIPTION_CHANGED
+            )
+        }
     }
+
+    /** The ids of the ServiceDescriptions that the manifest declares */
+    @Synchronized
+    fun declaredIds(): List<Long> = declared.map { it.id }
 }
 
 /**

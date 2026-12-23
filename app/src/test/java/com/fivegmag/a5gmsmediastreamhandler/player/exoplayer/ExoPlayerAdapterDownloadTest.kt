@@ -109,11 +109,13 @@ class ExoPlayerAdapterDownloadTest {
     @Test
     fun case_85137553f76f_inInitializedTheMediaEntryPointIsAttachedFirst() {
         ready(MediaPlayerStates.INITIALIZED)
+        gate = CountDownLatch(1)
         val item = slot<MediaItem>()
         every { player.setMediaItem(capture(item)) } returns Unit
         adapter.downloadAndStore("http://example.com/dash/stream.mpd")
         assertEquals("http://example.com/dash/stream.mpd", item.captured.localConfiguration!!.uri.toString())
         assertEquals(MediaPlayerStates.DOWNLOADING, adapter.getMediaPlayerState())
+        gate!!.countDown()
         waitUntil { adapter.getMediaPlayerState() == MediaPlayerStates.IDLE }
     }
 

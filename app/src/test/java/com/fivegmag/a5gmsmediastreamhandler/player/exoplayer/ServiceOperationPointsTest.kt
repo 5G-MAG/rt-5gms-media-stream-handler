@@ -190,7 +190,9 @@ class ServiceOperationPointsTest {
         assertEquals(
             listOf(
                 MediaPlayerNotification(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, "sid", null, null, "2"),
-                MediaPlayerNotification(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, "sid", null, null, "1")
+                MediaPlayerNotification(MediaPlayerNotificationEvents.SERVICE_DESCRIPTION_SELECTED, "sid"),
+                MediaPlayerNotification(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, "sid", null, null, "1"),
+                MediaPlayerNotification(MediaPlayerNotificationEvents.SERVICE_DESCRIPTION_CHANGED, "sid")
             ),
             notifications
         )

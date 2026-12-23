@@ -61,6 +61,17 @@ class MediaPlayerNotificationPayloadsTest {
         assertEquals("2", payload[SessionHandlerBundleKeys.SERVICE_OPERATION_POINT_REFERENCE])
     }
 
+    // Table 13.2.5-1: the media type of the buffer and media events, and the time before playback starts
+    @Test
+    fun case_fbf33b7a4eb4_theMediaTypeAndTheTimeBeforePlaybackStartsAreInThePayload() {
+        val media = MediaPlayerNotificationPayloads.of(MediaPlayerNotification(MediaPlayerNotificationEvents.BUFFER_EMPTY, "sid-1", mediaType = "video"))
+        assertEquals("video", media[SessionHandlerBundleKeys.MEDIA_TYPE])
+        val ast = MediaPlayerNotificationPayloads.of(MediaPlayerNotification(MediaPlayerNotificationEvents.AST_IN_FUTURE, "sid-1", timeBeforePlaybackMs = 30_000L))
+        assertEquals(30_000L, ast[SessionHandlerBundleKeys.TIME_BEFORE_PLAYBACK_MS])
+        assertEquals(30_000L, ast.toBundle().getLong(SessionHandlerBundleKeys.TIME_BEFORE_PLAYBACK_MS))
+        assertEquals(false, ast.toBundle().containsKey(SessionHandlerBundleKeys.MEDIA_TYPE))
+    }
+
     @Test
     fun case_90dd7e47ac56_anErrorNotificationHasItsReason() {
         val payload = MediaPlayerNotificationPayloads.of(

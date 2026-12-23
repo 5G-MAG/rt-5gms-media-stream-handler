@@ -15,7 +15,11 @@ data class MediaPlayerNotification(
     /** Only for TRANSPORT_CONNECTION_STATUS_CHANGED: the status of the connection that changed (table 13.2.6-3) */
     val transportConnectionStatus: TransportConnectionStatus? = null,
     /** Only for OPERATION_POINT_CHANGED: the external reference identifier of the Service Operation Point that is selected now; null if there is none */
-    val serviceOperationPointReference: String? = null
+    val serviceOperationPointReference: String? = null,
+    /** BUFFER_EMPTY, BUFFER_LOADED and AVAILABLE_MEDIA_CHANGED: video, audio, subtitle (or all, for the last) */
+    val mediaType: String? = null,
+    /** AST_IN_FUTURE: the time before playback will start, in milliseconds */
+    val timeBeforePlaybackMs: Long? = null
 )
 
 fun interface MediaPlayerNotificationListener {

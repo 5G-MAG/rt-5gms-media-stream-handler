@@ -110,6 +110,12 @@ interface IExoPlayerAdapter {
     fun getAverageThroughput(): Long
     fun getCurrentPeriodId(): String
     fun getStatusInformation(status: String): Any?
+
+    /**
+     * The status information of table 13.2.6-1 that has a media type as parameter (mediaSetting, availableMediaOptions): video, audio, subtitle or
+     * all (null is all); the others as getStatusInformation(status)
+     */
+    fun getStatusInformation(status: String, mediaType: String?): Any?
     fun getPlayerState(): String
 
     /** The state of the Media Player of TS 26.512 V19.3.0 table 13.2.2-1 (the method getPlayerState gives the state of the playback of the library) */
