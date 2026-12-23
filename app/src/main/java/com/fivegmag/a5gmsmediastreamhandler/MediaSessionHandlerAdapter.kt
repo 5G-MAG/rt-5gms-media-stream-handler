@@ -37,6 +37,7 @@ import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.ExoPlayerAdapter
 import com.fivegmag.a5gmsmediastreamhandler.service.DynamicPolicyListener
 import com.fivegmag.a5gmsmediastreamhandler.service.DynamicPolicyPayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.GeneralSessionListener
+import com.fivegmag.a5gmsmediastreamhandler.service.InitialBitRateRecommendation
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistanceListener
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistancePayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.PlayerCapabilityPayloads
@@ -64,6 +65,9 @@ class MediaSessionHandlerAdapter() {
     private val utils = Utils()
     private val exoPlayerAdapter = ExoPlayerAdapter()
     private val playerCapabilities = PlayerCapabilities()
+    private val initialBitRateRecommendation = InitialBitRateRecommendation { sessionId, componentReference ->
+        requestBitRateRecommendation(sessionId, componentReference)
+    }
 
     /**
      * The package that runs the Media Session Handler. Null (default): the package of the context given to initialize() when the Media Session
@@ -120,6 +124,8 @@ class MediaSessionHandlerAdapter() {
         incomingMessageHandler.onQosMonitoringResults = { id, results ->
             playerCapabilities.qosMonitoringResultsConsumer?.onQosMonitoringResults(id, results)
         }
+        // the start of a media delivery session (TS 26.510 V19.2.0 clause 5.4.4): the Media Access Function asks for the initial bit rate recommendation
+        incomingMessageHandler.onSessionHandlingActivated = initialBitRateRecommendation::onSessionStarted
         incomingMessageHandler.onPlayerCapabilitiesRequest = { mediaDeliverySessionId ->
             outgoingMessageHandler.sendClientApiRequest(
                 SessionHandlerMessageTypes.GET_PLAYER_CAPABILITIES_REPLY,
@@ -146,6 +152,16 @@ class MediaSessionHandlerAdapter() {
         get() = incomingMessageHandler.dynamicPolicyListener
         set(value) {
             incomingMessageHandler.dynamicPolicyListener = value
+        }
+
+    /**
+     * The service component that the initial bit rate recommendation, which is requested when a media delivery session starts (clause 5.4.4), is for.
+     * The answer arrives at the networkAssistanceListener. Empty (the default): the Media Session Handler decides which component the session cites.
+     */
+    var initialBitRateRecommendationComponent: String
+        get() = initialBitRateRecommendation.componentReference
+        set(value) {
+            initialBitRateRecommendation.componentReference = value
         }
 
     /** Where the answers of the Network Assistance client API (clause 11.4) are delivered; its events arrive at the generalSessionListener */

@@ -33,6 +33,8 @@ class IncomingMessageHandler() {
 
     /** The L4S_ENABLED notification of the Media Session Handler (TS 26.510 V19.2.0 clause 5.4.3): the media delivery session for which ECN marking for L4S is enabled */
     var onL4sEnabled: ((String?) -> Unit)? = null
+    /** The media delivery session has started (the SESSION_HANDLING_ACTIVATED notification, TS 26.510 V19.2.0 table 11.2.3-2): its identifier */
+    var onSessionHandlingActivated: ((String?) -> Unit)? = null
 
     @UnstableApi
     private val incomingMessenger = Messenger(IncomingHandler())
@@ -121,6 +123,9 @@ class IncomingMessageHandler() {
                     if (event != null) generalSessionListener?.onNotification(event, msg.data)
                     if (event == SessionHandlerEvents.DynamicPolicy.L4S_ENABLED) {
                         onL4sEnabled?.invoke(msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER))
+                    }
+                    if (event == com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents.Notification.SESSION_HANDLING_ACTIVATED) {
+                        onSessionHandlingActivated?.invoke(msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER))
                     }
                     if (event == com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents.DynamicPolicy.QOS_MONITORING_RESULTS) {
                         @Suppress("DEPRECATION")
