@@ -6,6 +6,7 @@ import android.os.Message
 import android.os.Messenger
 import androidx.media3.common.util.UnstableApi
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerBundleKeys
+import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerMessageTypes
 import com.fivegmag.a5gmscommonlibrary.models.StreamingAccess
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsRequest
@@ -29,6 +30,9 @@ class IncomingMessageHandler() {
 
     /** The QoS monitoring results of the Media Session Handler (QOS_MONITORING_RESULTS): the media delivery session and the results */
     var onQosMonitoringResults: ((String?, com.fivegmag.a5gmscommonlibrary.models.QosMonitoringReport?) -> Unit)? = null
+
+    /** The L4S_ENABLED notification of the Media Session Handler (TS 26.510 V19.2.0 clause 5.4.3): the media delivery session for which ECN marking for L4S is enabled */
+    var onL4sEnabled: ((String?) -> Unit)? = null
 
     @UnstableApi
     private val incomingMessenger = Messenger(IncomingHandler())
@@ -116,6 +120,9 @@ class IncomingMessageHandler() {
                     msg.data.classLoader = StreamingAccess::class.java.classLoader
                     val event = msg.data.getString(SessionHandlerBundleKeys.EVENT)
                     if (event != null) generalSessionListener?.onNotification(event, msg.data)
+                    if (event == SessionHandlerEvents.DynamicPolicy.L4S_ENABLED) {
+                        onL4sEnabled?.invoke(msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER))
+                    }
                     if (event == com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents.DynamicPolicy.QOS_MONITORING_RESULTS) {
                         @Suppress("DEPRECATION")
                         val results = msg.data.getParcelable<com.fivegmag.a5gmscommonlibrary.models.QosMonitoringReport>(SessionHandlerBundleKeys.QOS_MONITORING_RESULTS)

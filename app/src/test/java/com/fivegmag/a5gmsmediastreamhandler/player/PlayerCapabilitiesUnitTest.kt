@@ -43,4 +43,32 @@ class PlayerCapabilitiesUnitTest {
         capabilities.qosMonitoringResultsConsumer = null
         assertEquals(listOf(MediaPlayerCapabilities.CAPABILITY_L4S), capabilities.list())
     }
+
+    // Case e98e5e2fa134, TS 26.510 V19.2.0 clause 5.4.3: on the L4S_ENABLED notification the Media Access Function enables ECN marking for L4S
+    // functionality; the hook of the L4S-capable stack is called with the media delivery session
+    @Test
+    fun case_e98e5e2fa134_theL4sEnabledNotificationEnablesEcnMarkingInTheStack() {
+        val capabilities = PlayerCapabilities()
+        val enabledFor = mutableListOf<String?>()
+        capabilities.l4sEcnMarkingEnabler = L4sEcnMarkingEnabler { enabledFor.add(it) }
+        capabilities.onL4sEnabled("s1")
+        capabilities.onL4sEnabled("s2")
+        assertEquals(listOf<String?>("s1", "s2"), enabledFor)
+    }
+
+    // without an L4S-capable stack there is nothing to enable: the notification is ignored
+    @Test
+    fun case_e98e5e2fa134_withoutAStackTheNotificationIsIgnored() {
+        PlayerCapabilities().onL4sEnabled("s1")
+    }
+
+    // a stack that has the hook is an L4S-capable protocol stack (table 13.2.4-2), as a consumer of QoS monitoring results is CAPABILITY_QOS
+    @Test
+    fun case_e98e5e2fa134_aStackWithTheHookIsDeclaredAsCapabilityL4s() {
+        val capabilities = PlayerCapabilities()
+        capabilities.l4sEcnMarkingEnabler = L4sEcnMarkingEnabler { }
+        assertEquals(listOf(MediaPlayerCapabilities.CAPABILITY_L4S), capabilities.list())
+        capabilities.l4sEcnMarkingEnabler = null
+        assertEquals(emptyList<String>(), capabilities.list())
+    }
 }

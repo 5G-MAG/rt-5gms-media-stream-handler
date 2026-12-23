@@ -30,6 +30,7 @@ import com.fivegmag.a5gmscommonlibrary.models.*
 import com.fivegmag.a5gmsmediastreamhandler.controller.ConsumptionReportingController
 import com.fivegmag.a5gmsmediastreamhandler.controller.QoEMetricsReportingController
 import com.fivegmag.a5gmsmediastreamhandler.controller.SessionController
+import com.fivegmag.a5gmsmediastreamhandler.player.L4sEcnMarkingEnabler
 import com.fivegmag.a5gmsmediastreamhandler.player.PlayerCapabilities
 import com.fivegmag.a5gmsmediastreamhandler.player.QosMonitoringResultsConsumer
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.ExoPlayerAdapter
@@ -115,6 +116,7 @@ class MediaSessionHandlerAdapter() {
             sessionController
         )
         // the Media Session Handler interrogates the capabilities of the Media Player (TS 26.512 V19.3.0 clause 4.7.3)
+        incomingMessageHandler.onL4sEnabled = playerCapabilities::onL4sEnabled
         incomingMessageHandler.onQosMonitoringResults = { id, results ->
             playerCapabilities.qosMonitoringResultsConsumer?.onQosMonitoringResults(id, results)
         }
@@ -165,6 +167,15 @@ class MediaSessionHandlerAdapter() {
      */
     fun setL4sTransportStackPresent(present: Boolean) {
         playerCapabilities.l4sTransportStackPresent = present
+    }
+
+    /**
+     * Sets what enables ECN marking for L4S functionality in the L4S-capable transport stack of the Media Player: it is called with the media
+     * delivery session when the Media Session Handler sends the L4S_ENABLED notification (TS 26.510 V19.2.0 clause 5.4.3). With it the Media
+     * Player declares CAPABILITY_L4S, as with setL4sTransportStackPresent; the notification also arrives at the GeneralSessionListener.
+     */
+    fun setL4sEcnMarkingEnabler(enabler: L4sEcnMarkingEnabler?) {
+        playerCapabilities.l4sEcnMarkingEnabler = enabler
     }
 
     /**
