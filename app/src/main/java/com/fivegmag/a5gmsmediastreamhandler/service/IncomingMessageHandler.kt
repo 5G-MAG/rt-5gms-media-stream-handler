@@ -62,6 +62,8 @@ class IncomingMessageHandler() {
 
                 SessionHandlerMessageTypes.GET_QOE_METRICS_REPORT -> handleGetQoeMetricsReport(msg)
 
+                SessionHandlerMessageTypes.DESTROY_METRICS_COLLECTION_JOB -> qoeMetricsReportingController.handleDestroyMetricsCollectionJob(msg)
+
                 SessionHandlerMessageTypes.CREATE_MEDIA_DELIVERY_SESSION_REPLY -> generalSessionListener?.onMediaDeliverySessionCreated(
                     msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER),
                     msg.data.getString(SessionHandlerBundleKeys.SESSION_HANDLING_STATE)

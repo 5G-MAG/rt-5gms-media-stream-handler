@@ -213,6 +213,14 @@ class QoEMetricsReportingController(
         }
     }
 
+    // The Media Session Handler deletes the metrics collection job of a metrics reporting configuration when the media delivery session is finished
+    // (TS 26.510 V19.2.0 clause 5.6.3): the job is the reporter of the configuration, named by the configuration identifier
+    override fun handleDestroyMetricsCollectionJob(msg: Message) {
+        val metricsReportingConfigurationId = msg.data.getString(SessionHandlerBundleKeys.METRICS_REPORTING_CONFIGURATION_ID) ?: return
+        activeQoeMetricsReporterById.remove(metricsReportingConfigurationId)?.reset()
+        lastQoeMetricsRequestsById.remove(metricsReportingConfigurationId)
+    }
+
     override fun reset() {
         resetState()
     }

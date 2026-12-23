@@ -14,4 +14,7 @@ interface IQoEMetricsReportingController : IController {
     @UnstableApi
     fun onPlaybackStateChangedEvent(event: PlaybackStateChangedEvent)
     fun handleGetQoeMetricsReport(msg: Message)
+
+    /** The Media Session Handler deletes the metrics collection job of a metrics reporting configuration (the session is finished) */
+    fun handleDestroyMetricsCollectionJob(msg: Message)
 }
