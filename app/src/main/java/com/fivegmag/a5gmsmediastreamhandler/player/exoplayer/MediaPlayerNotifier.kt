@@ -13,7 +13,9 @@ data class MediaPlayerNotification(
     val mediaDeliverySessionId: String?,
     val errorReason: String? = null,
     /** Only for TRANSPORT_CONNECTION_STATUS_CHANGED: the status of the connection that changed (table 13.2.6-3) */
-    val transportConnectionStatus: TransportConnectionStatus? = null
+    val transportConnectionStatus: TransportConnectionStatus? = null,
+    /** Only for OPERATION_POINT_CHANGED: the external reference identifier of the Service Operation Point that is selected now; null if there is none */
+    val serviceOperationPointReference: String? = null
 )
 
 fun interface MediaPlayerNotificationListener {
@@ -47,8 +49,13 @@ class MediaPlayerNotifier(
         played = false
     }
 
-    fun notify(event: String, errorReason: String? = null, transportConnectionStatus: TransportConnectionStatus? = null) {
-        emit(MediaPlayerNotification(event, mediaDeliverySessionId(), errorReason, transportConnectionStatus))
+    fun notify(
+        event: String,
+        errorReason: String? = null,
+        transportConnectionStatus: TransportConnectionStatus? = null,
+        serviceOperationPointReference: String? = null
+    ) {
+        emit(MediaPlayerNotification(event, mediaDeliverySessionId(), errorReason, transportConnectionStatus, serviceOperationPointReference))
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {

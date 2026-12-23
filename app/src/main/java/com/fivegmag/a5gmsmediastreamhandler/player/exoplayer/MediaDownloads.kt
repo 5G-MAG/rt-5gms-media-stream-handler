@@ -192,7 +192,6 @@ class MediaDownloads(
             current.request.deadline?.toEpochMilli(), current.request.expiry?.toEpochMilli()
         )
         synchronized(this) {
-            active = null
             when {
                 current.discarded -> current.directory.deleteRecursively()
                 // a download that completes after its deadline is still discarded: the deadline is the time by which it is required to be complete
@@ -212,6 +211,8 @@ class MediaDownloads(
                     callbacks.execute { listener.onCompleted(download) }
                 }
             }
+            // a download is in progress until what it stored is kept or removed
+            active = null
         }
     }
 

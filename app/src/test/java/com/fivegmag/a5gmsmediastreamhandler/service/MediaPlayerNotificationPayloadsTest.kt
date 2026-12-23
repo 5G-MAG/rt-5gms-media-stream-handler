@@ -50,6 +50,17 @@ class MediaPlayerNotificationPayloadsTest {
         assertEquals(false, bundle.containsKey(SessionHandlerBundleKeys.ERROR_REASON))
     }
 
+    // Table 13.2.5-1: OPERATION_POINT_CHANGED has the external reference identifier of the Service Operation Point that is selected now
+    @Test
+    fun case_eea760fc1335_anOperationPointChangeHasTheReferenceOfTheSelectedPoint() {
+        val payload = MediaPlayerNotificationPayloads.of(
+            MediaPlayerNotification(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, "sid-1", serviceOperationPointReference = "2")
+        )
+        assertEquals("OPERATION_POINT_CHANGED", payload[SessionHandlerBundleKeys.EVENT])
+        assertEquals("sid-1", payload[SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER])
+        assertEquals("2", payload[SessionHandlerBundleKeys.SERVICE_OPERATION_POINT_REFERENCE])
+    }
+
     @Test
     fun case_90dd7e47ac56_anErrorNotificationHasItsReason() {
         val payload = MediaPlayerNotificationPayloads.of(

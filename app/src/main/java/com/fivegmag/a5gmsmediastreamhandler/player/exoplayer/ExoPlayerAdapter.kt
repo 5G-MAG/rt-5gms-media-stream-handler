@@ -56,6 +56,13 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         notifier?.notify(MediaPlayerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = status)
     }
 
+    // the Service Operation Points of the manifest and the one that is operative (table 13.2.6-2); a change is the notification OPERATION_POINT_CHANGED
+    @Volatile private var callbackHandler: android.os.Handler? = null
+    private val serviceOperationPoints = ServiceOperationPoints { reference ->
+        val announce = Runnable { notifier?.notify(MediaPlayerNotificationEvents.OPERATION_POINT_CHANGED, serviceOperationPointReference = reference) }
+        callbackHandler?.post(announce) ?: announce.run()
+    }
+
     // the download and store function (clause 13.2.3.7A); the executors are those of the downloads of this instance
     private var downloads: MediaDownloads? = null
     private var downloadWorker: java.util.concurrent.ExecutorService? = null
@@ -234,6 +241,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     override fun setServiceDescriptionId(id: Long?) {
         serviceDescriptionId = id
+        serviceOperationPoints.serviceDescriptionSelected(id)
     }
 
     override fun setCmcdReporting(keys: List<String>?, contentId: String?, useQueryParameters: Boolean?) {
@@ -283,14 +291,15 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         downloads?.release()
         downloadWorker?.shutdownNow()
         downloadScheduler?.shutdownNow()
-        val callbackHandler = android.os.Handler(android.os.Looper.myLooper() ?: android.os.Looper.getMainLooper())
+        val handler = android.os.Handler(android.os.Looper.myLooper() ?: android.os.Looper.getMainLooper())
+        callbackHandler = handler
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "5gms-download").also { thread -> thread.isDaemon = true } }
         val scheduler = java.util.concurrent.ScheduledThreadPoolExecutor(1) { Thread(it, "5gms-download-timer").also { thread -> thread.isDaemon = true } }
         downloadWorker = worker
         downloadScheduler = scheduler
         val downloadStore = MediaDownloads(
             java.io.File(context.filesDir, DOWNLOADS_DIRECTORY), DashDownloadEngine(downloadUpstream), scheduler, worker,
-            { callbackHandler.post(it) }, downloadListener
+            { handler.post(it) }, downloadListener
         )
         downloads = downloadStore
 
@@ -344,7 +353,10 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // the media source factory records the AdaptationSet of each media request (the filter adaptationSets of the client data reporting)
         playerInstance = ExoPlayer.Builder(context)
             .setMediaSourceFactory(
-                RecordingMediaSourceFactory(context, DownloadedContentDataSource.Factory(downloadStore, dataSourceFactory), adaptationSetOfRequests)
+                RecordingMediaSourceFactory(
+                    context, DownloadedContentDataSource.Factory(downloadStore, dataSourceFactory), adaptationSetOfRequests,
+                    ServiceDescriptionManifestParser { serviceOperationPoints.manifestLoaded(it) }
+                )
                     .setCmcdConfigurationFactory(cmcdConfigurationFactory)
             )
             .build()
@@ -421,6 +433,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // Reset listener state for new presentation
         playerListener.newPlaybackSession()
         transportConnections.clear()
+        serviceOperationPoints.clear()
 
         val mediaItem: MediaItem
         when (contentType) {
@@ -540,6 +553,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     override fun reset() {
         downloads?.cancelActive()
         transportConnections.clear()
+        serviceOperationPoints.clear()
         playerInstance.stop()
         playerInstance.clearMediaItems()
         activeMediaItem = null
@@ -605,6 +619,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             StatusInformation.MEDIA_TIME -> return playerInstance.currentPosition / 1000.0
             StatusInformation.PLAYBACK_RATE -> return playerInstance.playbackParameters.speed.toDouble()
             StatusInformation.TRANSPORT_CONNECTION_STATUSES -> return transportConnections.statuses()
+            StatusInformation.SERVICE_OPERATION_POINTS -> return serviceOperationPoints.points()
+            StatusInformation.OPERATIVE_SERVICE_OPERATION_POINT -> return serviceOperationPoints.operative()
             else -> {
                 return null
             }

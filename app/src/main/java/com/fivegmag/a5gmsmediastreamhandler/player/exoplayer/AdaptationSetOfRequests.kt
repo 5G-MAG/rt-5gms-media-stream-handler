@@ -161,9 +161,15 @@ class AdaptationSetRecordingChunkSourceFactory(
  * DefaultMediaSourceFactory, which is what the player used before.
  */
 @UnstableApi
-class RecordingMediaSourceFactory(context: Context, dataSourceFactory: DataSource.Factory, registry: AdaptationSetOfRequests) : MediaSource.Factory {
+class RecordingMediaSourceFactory(
+    context: Context,
+    dataSourceFactory: DataSource.Factory,
+    registry: AdaptationSetOfRequests,
+    manifestParser: androidx.media3.exoplayer.upstream.ParsingLoadable.Parser<out DashManifest>? = null
+) : MediaSource.Factory {
     private val default = DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory)
     private val dash = DashMediaSource.Factory(AdaptationSetRecordingChunkSourceFactory(DefaultDashChunkSource.Factory(dataSourceFactory), registry), dataSourceFactory)
+        .also { factory -> manifestParser?.let { factory.setManifestParser(it) } }
 
     override fun setCmcdConfigurationFactory(cmcdConfigurationFactory: CmcdConfiguration.Factory): MediaSource.Factory {
         default.setCmcdConfigurationFactory(cmcdConfigurationFactory)

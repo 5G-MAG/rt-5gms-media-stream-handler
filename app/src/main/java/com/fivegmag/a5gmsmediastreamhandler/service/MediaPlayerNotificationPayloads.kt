@@ -12,6 +12,7 @@ object MediaPlayerNotificationPayloads {
         payload[Keys.EVENT] = notification.event
         payload[Keys.MEDIA_DELIVERY_SESSION_IDENTIFIER] = notification.mediaDeliverySessionId
         payload[Keys.ERROR_REASON] = notification.errorReason
+        payload[Keys.SERVICE_OPERATION_POINT_REFERENCE] = notification.serviceOperationPointReference
         notification.transportConnectionStatus?.let {
             payload[Keys.COMPONENT_IDS] = it.componentIds
             payload[Keys.TRANSPORT_PROTOCOL] = it.transportProtocol

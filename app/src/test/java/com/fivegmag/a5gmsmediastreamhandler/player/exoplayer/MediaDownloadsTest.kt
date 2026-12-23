@@ -187,7 +187,7 @@ class MediaDownloadsTest {
         assertEquals("completed", next())
         val download = store.stored().single()
         assertTrue(download.directory.exists())
-        waitUntil { store.stored().isEmpty() }
+        waitUntil { store.stored().isEmpty() && !download.directory.exists() }
         assertTrue(store.stored().isEmpty())
         assertFalse(download.directory.exists())
         assertNull(store.find(Uri.parse(download.localEntryPoint)))
