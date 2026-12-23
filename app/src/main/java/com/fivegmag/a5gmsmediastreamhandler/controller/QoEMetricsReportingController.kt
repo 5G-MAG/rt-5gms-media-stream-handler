@@ -44,6 +44,9 @@ class QoEMetricsReportingController(
     private val activeQoeMetricsReporterById = mutableMapOf<String, QoeMetricsReporterExoplayer>()
     private var lastQoeMetricsRequestsById = mutableMapOf<String, QoeMetricsRequest>()
 
+    // the configurations whose locationFilter the UE is outside of now
+    private val outsideLocationFilter = mutableSetOf<String>()
+
     override fun initialize() {
         exoPlayerAdapter.eventBus.register(this)
         registerExoplayerQoeMetricsReporter()
@@ -83,6 +86,7 @@ class QoEMetricsReportingController(
         val instance =
             qoeMetricsReporterExoplayerForScheme.primaryConstructor?.call(exoPlayerAdapter)
         instance?.initialize(qoeMetricsRequest)
+        if (qoeMetricsRequest.metricsReportingConfigurationId in outsideLocationFilter) instance?.setLocated(false)
 
         if (instance != null) {
             activeQoeMetricsReporterById[qoeMetricsRequest.metricsReportingConfigurationId] =
@@ -213,12 +217,20 @@ class QoEMetricsReportingController(
         }
     }
 
+    // The metrics of a configuration are collected only while the UE is inside its locationFilter (TS 26.510 V19.2.0 clause 8.11.3.1). The answer of
+    // the Media Session Handler is kept, because a reporter may be made after it (handleGetQoeMetricsReport).
+    override fun handleLocationUpdate(configurationId: String, located: Boolean) {
+        if (located) outsideLocationFilter.remove(configurationId) else outsideLocationFilter.add(configurationId)
+        activeQoeMetricsReporterById[configurationId]?.setLocated(located)
+    }
+
     // The Media Session Handler deletes the metrics collection job of a metrics reporting configuration when the media delivery session is finished
     // (TS 26.510 V19.2.0 clause 5.6.3): the job is the reporter of the configuration, named by the configuration identifier
     override fun handleDestroyMetricsCollectionJob(msg: Message) {
         val metricsReportingConfigurationId = msg.data.getString(SessionHandlerBundleKeys.METRICS_REPORTING_CONFIGURATION_ID) ?: return
         activeQoeMetricsReporterById.remove(metricsReportingConfigurationId)?.reset()
         lastQoeMetricsRequestsById.remove(metricsReportingConfigurationId)
+        outsideLocationFilter.remove(metricsReportingConfigurationId)
     }
 
     override fun reset() {
@@ -231,6 +243,7 @@ class QoEMetricsReportingController(
         }
         activeQoeMetricsReporterById.clear()
         lastQoeMetricsRequestsById.clear()
+        outsideLocationFilter.clear()
     }
 
 }

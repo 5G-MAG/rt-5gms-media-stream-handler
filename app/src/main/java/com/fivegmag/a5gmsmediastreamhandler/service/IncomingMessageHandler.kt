@@ -43,10 +43,7 @@ class IncomingMessageHandler() {
             when (msg.what) {
                 SessionHandlerMessageTypes.TRIGGER_PLAYBACK -> handleTriggerPlayback(msg)
 
-                SessionHandlerMessageTypes.CMCD_LOCATION_UPDATE -> sessionController.handleCmcdLocationUpdate(
-                    msg.data.getString(SessionHandlerBundleKeys.METRICS_REPORTING_CONFIGURATION_ID) ?: "",
-                    msg.data.getBoolean(SessionHandlerBundleKeys.LOCATED)
-                )
+                SessionHandlerMessageTypes.CMCD_LOCATION_UPDATE -> handleLocationUpdate(msg)
 
                 SessionHandlerMessageTypes.CMCD_CONFIGURATION_UPDATE -> handleCmcdConfigurationUpdate(msg)
 
@@ -150,6 +147,15 @@ class IncomingMessageHandler() {
     }
 
     /** A client metrics reporting configuration changed (TS 26.510 V19.2.0 clause 5.3.5.1): the CMCD configurations in force now */
+    // The Media Session Handler tells whether the UE is inside the locationFilter of a metrics reporting configuration: the configuration is a CMCD
+    // one (the player adds the keys to its requests) or one of the reporters of QM10 and VR metrics, and the identifier names which
+    private fun handleLocationUpdate(msg: Message) {
+        val configurationId = msg.data.getString(SessionHandlerBundleKeys.METRICS_REPORTING_CONFIGURATION_ID) ?: ""
+        val located = msg.data.getBoolean(SessionHandlerBundleKeys.LOCATED)
+        sessionController.handleCmcdLocationUpdate(configurationId, located)
+        qoeMetricsReportingController.handleLocationUpdate(configurationId, located)
+    }
+
     private fun handleCmcdConfigurationUpdate(msg: Message) {
         val bundle: Bundle = msg.data
         bundle.classLoader = QoeMetricsRequest::class.java.classLoader

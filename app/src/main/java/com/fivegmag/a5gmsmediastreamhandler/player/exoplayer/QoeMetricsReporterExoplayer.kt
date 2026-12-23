@@ -62,6 +62,9 @@ class QoeMetricsReporterExoplayer(
     private val mpdInformationTracker: MpdInformationTracker = MpdInformationTracker()
     private var lastQoeMetricsRequest: QoeMetricsRequest? = null
 
+    // whether the trackers collect: not while the UE is outside the locationFilter of the configuration
+    private var collecting = false
+
     // Clock (ms) and start of the QoE session, for reportPeriod of a report without a reporting interval (CR-048)
     internal var clock: () -> Long = { System.currentTimeMillis() }
     private var sessionStartMs: Long = clock()
@@ -119,6 +122,22 @@ class QoeMetricsReporterExoplayer(
 
     override fun initialize(lastQoeMetricsRequest: QoeMetricsRequest) {
         sessionStartMs = clock()
+        setLastQoeMetricsRequest(lastQoeMetricsRequest)
+        startCollecting(lastQoeMetricsRequest)
+    }
+
+    /**
+     * The metrics are collected only while the UE is inside the locationFilter of the configuration (TS 26.510 V19.2.0 clause 8.11.3.1: "When present
+     * a Media Client shall collect the metrics only when it is located in these locations and shall report them according to the other properties
+     * of the enclosing resource."). Outside the trackers stop listening and the sampling stops; what was collected inside stays for the report.
+     */
+    override fun setLocated(located: Boolean) {
+        val request = lastQoeMetricsRequest ?: return
+        if (located == collecting) return
+        if (located) startCollecting(request) else stopCollecting()
+    }
+
+    private fun startCollecting(request: QoeMetricsRequest) {
         // the trackers listen on the event bus of the instance that owns the player
         val bus = exoPlayerAdapter.eventBus
         initialPlayoutDelayTracker.eventBus = bus
@@ -137,13 +156,27 @@ class QoeMetricsReporterExoplayer(
         bufferLevelTracker.initialize()
         representationSwitchTracker.initialize()
         mpdInformationTracker.initialize()
-        if (asksForVrMetrics(lastQoeMetricsRequest)) {
+        if (asksForVrMetrics(request)) {
             vrDeviceInformationTracker.eventBus = bus
             vrDeviceInformationTracker.initialize()
         }
-        bufferLevelTracker.configure(lastQoeMetricsRequest)
-        setLastQoeMetricsRequest(lastQoeMetricsRequest)
-        startThresholdSampling(lastQoeMetricsRequest, bus)
+        bufferLevelTracker.configure(request)
+        startThresholdSampling(request, bus)
+        collecting = true
+    }
+
+    private fun stopCollecting() {
+        initialPlayoutDelayTracker.unregister()
+        playoutDelayForMediaStartupTracker.unregister()
+        deviceInformationTracker.unregister()
+        vrDeviceInformationTracker.unregister()
+        throughputTracker.unregister()
+        playListTracker.unregister()
+        stopThresholdSampling()
+        bufferLevelTracker.unregister()
+        representationSwitchTracker.unregister()
+        mpdInformationTracker.unregister()
+        collecting = false
     }
 
     private fun startThresholdSampling(request: QoeMetricsRequest, bus: EventBus) {
@@ -369,17 +402,7 @@ class QoeMetricsReporterExoplayer(
 
     override fun reset() {
         resetState()
-        initialPlayoutDelayTracker.unregister()
-        playoutDelayForMediaStartupTracker.unregister()
-        deviceInformationTracker.unregister()
-        vrDeviceInformationTracker.unregister()
-        throughputTracker.unregister()
-        playListTracker.unregister()
-
-        stopThresholdSampling()
-        bufferLevelTracker.unregister()
-        representationSwitchTracker.unregister()
-        mpdInformationTracker.unregister()
+        stopCollecting()
         lastQoeMetricsRequest = null
     }
 

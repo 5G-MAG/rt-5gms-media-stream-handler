@@ -17,4 +17,7 @@ interface IQoeMetricsReporter {
     fun resetState()
 
     fun setLastQoeMetricsRequest(lastQoeMetricsRequest: QoeMetricsRequest)
+
+    /** Whether the UE is inside the locationFilter of the configuration: the metrics are collected only then (TS 26.510 V19.2.0 clause 8.11.3.1) */
+    fun setLocated(located: Boolean)
 }

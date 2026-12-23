@@ -17,4 +17,7 @@ interface IQoEMetricsReportingController : IController {
 
     /** The Media Session Handler deletes the metrics collection job of a metrics reporting configuration (the session is finished) */
     fun handleDestroyMetricsCollectionJob(msg: Message)
+
+    /** Whether the UE is inside the locationFilter of a metrics reporting configuration: the metrics are collected only then */
+    fun handleLocationUpdate(configurationId: String, located: Boolean)
 }
