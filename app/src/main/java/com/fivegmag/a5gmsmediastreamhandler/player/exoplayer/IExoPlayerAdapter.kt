@@ -81,6 +81,24 @@ interface IExoPlayerAdapter {
     fun play()
     fun pause()
     fun seek(time: Long)
+
+    /**
+     * downloadAndStore() of the Media Player API (TS 26.512 V19.3.0 clause 13.2.3.7A): downloads the media of the Media Entry Point [url] (an MPD),
+     * the Adaptation Sets and Representations named by [serviceComponents] (all when empty), and stores it for later playback; the state is
+     * DOWNLOADING until the download completes, successfully or not, when it is IDLE again. DOWNLOAD_STARTED, DOWNLOAD_COMPLETED and DOWNLOAD_ERROR
+     * are notified. [background]: the content is acquired under the Background Data Transfer that the Media Session Handler arranged (clause 5.7.8
+     * of TS 26.501). A download that is not complete at [deadline] is removed (ERROR_DOWNLOAD_DEADLINE_MISSED); what is complete is removed at
+     * [expiry], which shall be after the deadline (IllegalArgumentException otherwise). Returns the Media Entry Point in local storage, which
+     * attach(), preload() and play() play; it is there when DOWNLOAD_COMPLETED has been notified. The Media Player has to be INITIALIZED or READY
+     * (IllegalStateException otherwise); if INITIALIZED, attach() is invoked with the URL. reset() and destroy() give up a download in progress.
+     */
+    fun downloadAndStore(
+        url: String,
+        serviceComponents: List<String> = emptyList(),
+        background: Boolean = false,
+        deadline: java.time.Instant? = null,
+        expiry: java.time.Instant? = null
+    ): String
     fun stop()
     fun reset()
     fun destroy()

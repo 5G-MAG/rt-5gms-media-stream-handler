@@ -51,9 +51,32 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     private val notificationListeners = java.util.concurrent.CopyOnWriteArrayList<MediaPlayerNotificationListener>()
     private var notifier: MediaPlayerNotifier? = null
 
+    // the download and store function (clause 13.2.3.7A); the executors are those of the downloads of this instance
+    private var downloads: MediaDownloads? = null
+    private var downloadWorker: java.util.concurrent.ExecutorService? = null
+    private var downloadScheduler: java.util.concurrent.ScheduledExecutorService? = null
+
+    // the end of a download is the transition to IDLE (clause 13.2.3.7A) and a notification; the state is left alone if the application has moved it since
+    private val downloadListener = object : DownloadListener {
+        override fun onStarted() {
+            notifier?.notify(MediaPlayerNotificationEvents.DOWNLOAD_STARTED)
+        }
+
+        override fun onCompleted(download: StoredDownload) {
+            if (mediaPlayerState == MediaPlayerStates.DOWNLOADING) mediaPlayerState = MediaPlayerStates.IDLE
+            notifier?.notify(MediaPlayerNotificationEvents.DOWNLOAD_COMPLETED)
+        }
+
+        override fun onFailed(reason: String) {
+            if (mediaPlayerState == MediaPlayerStates.DOWNLOADING) mediaPlayerState = MediaPlayerStates.IDLE
+            notifier?.notify(MediaPlayerNotificationEvents.DOWNLOAD_ERROR, reason)
+        }
+    }
+
     companion object {
         private const val SERVICE_DESCRIPTION_TAG = "ServiceDescription"
         private const val ENTRY_TAG = "CmcdMediaPlayerEntry"
+        private const val DOWNLOADS_DIRECTORY = "5gms-downloads"
 
         // the transmission mode of CMCD: HTTP request headers by default, the URL query when asked (TS 26.512 V19.3.0 clause 4.9.2)
         fun getCmcdMode(useQueryParameters: Boolean): Int =
@@ -77,6 +100,11 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             if (dataSpec.uri.getQueryParameter(CmcdMediaPlayerEntry.QUERY_PARAMETER) != null) return dataSpec
             return dataSpec.withAdditionalHeaders(mapOf("CMCD-Session" to "sid=\"$sessionId\""))
         }
+
+        // clause 10.1A: every media request of a download cites the media delivery session identifier in the CMCD-Session header (clause 6.2.3.6); the
+        // player produces no CMCD data for a download, so the header is always added here
+        fun withSessionIdentifierOnDownload(dataSpec: androidx.media3.datasource.DataSpec, sessionId: String?): androidx.media3.datasource.DataSpec =
+            if (sessionId == null) dataSpec else dataSpec.withAdditionalHeaders(mapOf("CMCD-Session" to "sid=\"$sessionId\""))
 
         // the keys of the provisioned schemes, plus sid: every M4d request cites the media delivery session identifier
         // in the CMCD-Session header (TS 26.512 clauses 10.1A and 6.2.3.6), also when no CMCD scheme is provisioned;
@@ -242,6 +270,25 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             .setAllowCrossProtocolRedirects(true)
             .setUserAgent(modifiedUserAgent)
 
+        // the downloads go through M4d like the playback does, but do not count in the throughput of the playback; every request cites the
+        // media delivery session identifier (clause 10.1A)
+        val downloadUpstream = ResolvingDataSource.Factory(httpDataSourceFactory, ResolvingDataSource.Resolver { dataSpec ->
+            withSessionIdentifierOnDownload(dataSpec, cmcdSessionId)
+        })
+        downloads?.release()
+        downloadWorker?.shutdownNow()
+        downloadScheduler?.shutdownNow()
+        val callbackHandler = android.os.Handler(android.os.Looper.myLooper() ?: android.os.Looper.getMainLooper())
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "5gms-download").also { thread -> thread.isDaemon = true } }
+        val scheduler = java.util.concurrent.ScheduledThreadPoolExecutor(1) { Thread(it, "5gms-download-timer").also { thread -> thread.isDaemon = true } }
+        downloadWorker = worker
+        downloadScheduler = scheduler
+        val downloadStore = MediaDownloads(
+            java.io.File(context.filesDir, DOWNLOADS_DIRECTORY), DashDownloadEngine(downloadUpstream), scheduler, worker,
+            { callbackHandler.post(it) }, downloadListener
+        )
+        downloads = downloadStore
+
         // transferListenerRef is captured by the factory lambda and set after playerListener is created.
         // DataSources are created lazily when media loads, so the listener is guaranteed to be set by then.
         var transferListenerRef: ExoPlayerListener? = null
@@ -292,7 +339,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // the media source factory records the AdaptationSet of each media request (the filter adaptationSets of the client data reporting)
         playerInstance = ExoPlayer.Builder(context)
             .setMediaSourceFactory(
-                RecordingMediaSourceFactory(context, dataSourceFactory, adaptationSetOfRequests)
+                RecordingMediaSourceFactory(context, DownloadedContentDataSource.Factory(downloadStore, dataSourceFactory), adaptationSetOfRequests)
                     .setCmcdConfigurationFactory(cmcdConfigurationFactory)
             )
             .build()
@@ -449,6 +496,25 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         return duration == C.TIME_UNSET || time <= duration
     }
 
+    // Clause 13.2.3.7A: the pre-condition is INITIALIZED or READY; in INITIALIZED attach() is invoked internally with the URL; the state is DOWNLOADING
+    // from here to the end of the download, when the listener moves it to IDLE
+    override fun downloadAndStore(url: String, serviceComponents: List<String>, background: Boolean, deadline: java.time.Instant?, expiry: java.time.Instant?): String {
+        val before = mediaPlayerState
+        check(before == MediaPlayerStates.INITIALIZED || before == MediaPlayerStates.READY) {
+            "downloadAndStore() needs the Media Player in the state INITIALIZED or READY, it is $before"
+        }
+        val store = checkNotNull(downloads) { "the Media Player is not initialized" }
+        val request = DownloadRequest(url, serviceComponents, background, deadline, expiry)
+        if (before == MediaPlayerStates.INITIALIZED) attach(url, ContentTypes.DASH)
+        mediaPlayerState = MediaPlayerStates.DOWNLOADING
+        try {
+            return store.start(request, cmcdSessionId)
+        } catch (e: RuntimeException) {
+            mediaPlayerState = before
+            throw e
+        }
+    }
+
     override fun addNotificationListener(listener: MediaPlayerNotificationListener) {
         notificationListeners.addIfAbsent(listener)
     }
@@ -465,6 +531,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     // clause 13.2.3.8: playback ends, its requests and the current MPD are removed and the Media Player is INITIALIZED again
     override fun reset() {
+        downloads?.cancelActive()
         playerInstance.stop()
         playerInstance.clearMediaItems()
         activeMediaItem = null
@@ -473,6 +540,9 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     }
 
     override fun destroy() {
+        downloads?.release()
+        downloadWorker?.shutdownNow()
+        downloadScheduler?.shutdownNow()
         playerInstance.release()
         mediaPlayerState = MediaPlayerStates.IDLE
     }
