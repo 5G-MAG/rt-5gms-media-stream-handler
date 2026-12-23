@@ -38,6 +38,7 @@ import com.fivegmag.a5gmsmediastreamhandler.service.DynamicPolicyListener
 import com.fivegmag.a5gmsmediastreamhandler.service.DynamicPolicyPayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.GeneralSessionListener
 import com.fivegmag.a5gmsmediastreamhandler.service.InitialBitRateRecommendation
+import com.fivegmag.a5gmsmediastreamhandler.service.MediaPlayerNotificationForwarder
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistanceListener
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistancePayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.PlayerCapabilityPayloads
@@ -69,6 +70,11 @@ class MediaSessionHandlerAdapter() {
         requestBitRateRecommendation(sessionId, componentReference)
     }
 
+    // the notifications of the Media Player go to the Media Session Handler at M11d as well as to the application (TS 26.512 V19.3.0 clause 13.2.5)
+    private val notificationForwarder = MediaPlayerNotificationForwarder { messageType, payload ->
+        outgoingMessageHandler.sendClientApiRequest(messageType, payload)
+    }
+
     /**
      * The package that runs the Media Session Handler. Null (default): the package of the context given to initialize() when the Media Session
      * Handler library is embedded in it, else the standalone application (see MediaSessionHandlerPackage). Set before initialize() to address
@@ -94,6 +100,7 @@ class MediaSessionHandlerAdapter() {
 
         outgoingMessageHandler = OutgoingMessageHandler()
         incomingMessageHandler = IncomingMessageHandler()
+        exoPlayerAdapter.addNotificationListener(notificationForwarder)
 
         val reportingClientId = generateReportingClientId()
 

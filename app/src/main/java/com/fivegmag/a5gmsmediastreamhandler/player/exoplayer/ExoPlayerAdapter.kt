@@ -51,6 +51,11 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     private val notificationListeners = java.util.concurrent.CopyOnWriteArrayList<MediaPlayerNotificationListener>()
     private var notifier: MediaPlayerNotifier? = null
 
+    // the transport connections of reference point M4d (table 13.2.6-3): a change is the notification TRANSPORT_CONNECTION_STATUS_CHANGED (table 13.2.5-1)
+    private val transportConnections = TransportConnections { status ->
+        notifier?.notify(MediaPlayerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = status)
+    }
+
     // the download and store function (clause 13.2.3.7A); the executors are those of the downloads of this instance
     private var downloads: MediaDownloads? = null
     private var downloadWorker: java.util.concurrent.ExecutorService? = null
@@ -348,6 +353,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         notifier = MediaPlayerNotifier(playerInstance, { cmcdSessionId }) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
         playerInstance.addListener(serviceDescriptionEventListener())
+        playerInstance.addAnalyticsListener(transportConnections)
         bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()
         this.context = context
         playerView = exoPlayerView
@@ -414,7 +420,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     override fun attach(url: String, contentType: String) {
         // Reset listener state for new presentation
         playerListener.newPlaybackSession()
-        
+        transportConnections.clear()
+
         val mediaItem: MediaItem
         when (contentType) {
             ContentTypes.DASH -> {
@@ -532,6 +539,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     // clause 13.2.3.8: playback ends, its requests and the current MPD are removed and the Media Player is INITIALIZED again
     override fun reset() {
         downloads?.cancelActive()
+        transportConnections.clear()
         playerInstance.stop()
         playerInstance.clearMediaItems()
         activeMediaItem = null
@@ -596,6 +604,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             StatusInformation.LIVE_LATENCY -> return getLiveLatencyInSeconds()
             StatusInformation.MEDIA_TIME -> return playerInstance.currentPosition / 1000.0
             StatusInformation.PLAYBACK_RATE -> return playerInstance.playbackParameters.speed.toDouble()
+            StatusInformation.TRANSPORT_CONNECTION_STATUSES -> return transportConnections.statuses()
             else -> {
                 return null
             }

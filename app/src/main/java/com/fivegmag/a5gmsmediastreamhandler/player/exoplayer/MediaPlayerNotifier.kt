@@ -8,7 +8,13 @@ import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerErrorReasons
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerNotificationEvents
 
 /** A notification of the Media Player (TS 26.512 V19.3.0 table 13.2.5-1), disambiguated by the media delivery session identifier; errorReason only for PLAYBACK_ERROR */
-data class MediaPlayerNotification(val event: String, val mediaDeliverySessionId: String?, val errorReason: String? = null)
+data class MediaPlayerNotification(
+    val event: String,
+    val mediaDeliverySessionId: String?,
+    val errorReason: String? = null,
+    /** Only for TRANSPORT_CONNECTION_STATUS_CHANGED: the status of the connection that changed (table 13.2.6-3) */
+    val transportConnectionStatus: TransportConnectionStatus? = null
+)
 
 fun interface MediaPlayerNotificationListener {
     fun onNotification(notification: MediaPlayerNotification)
@@ -41,8 +47,8 @@ class MediaPlayerNotifier(
         played = false
     }
 
-    fun notify(event: String, errorReason: String? = null) {
-        emit(MediaPlayerNotification(event, mediaDeliverySessionId(), errorReason))
+    fun notify(event: String, errorReason: String? = null, transportConnectionStatus: TransportConnectionStatus? = null) {
+        emit(MediaPlayerNotification(event, mediaDeliverySessionId(), errorReason, transportConnectionStatus))
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
