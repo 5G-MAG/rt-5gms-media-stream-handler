@@ -366,7 +366,7 @@ class MediaSessionHandlerAdapter() {
         val strGpsi: String
         var strMsisdn = ""
         if (ReportingClientIdStore.msisdnIsAvailableOn(Build.VERSION.SDK_INT)) {
-            strMsisdn = getMsisdn()
+            strMsisdn = ReportingClientIdStore.msisdnOf(getMsisdn()).orEmpty()
         }
         strGpsi = if (strMsisdn != "") {
             strMsisdn
