@@ -55,6 +55,13 @@ interface IExoPlayerAdapter {
     fun setServiceDescriptionId(id: Long?)
 
     /**
+     * The content delivery protocols of desiredContentDeliveryConfiguration (clause 13.2.4, table 13.2.4-4; the delivery-protocol parameters of the 3GPP
+     * Service URL give the same), in decreasing order of preference. The Media Player uses the most preferred one that it supports (clause 4.9.1A);
+     * the requests that are made from now on offer its protocols. null or an empty list: no preference.
+     */
+    fun setDeliveryProtocols(protocols: List<String>?)
+
+    /**
      * The cmcdReporting setting of the configuration and settings API (TS 26.512 V19.3.0 clause 13.2.4): keys that are reported in addition to
      * those of the client metrics reporting configurations (clause 10.5.1: the Media Player reports the union), the content identifier and
      * the transmission mode. The sid is that of the media delivery session. Null values leave the setting out.

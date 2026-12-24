@@ -66,6 +66,9 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-dash:1.10.0'
     implementation 'androidx.media3:media3-exoplayer-hls:1.10.0'
     implementation 'androidx.media3:media3-ui:1.10.0'
+    // the HTTP stack of the Media Player: lets the Media Player offer the content delivery protocols that the 3GPP Service URL or the application
+    // asks for (TS 26.512 clause 4.9.1A); the platform HTTP client of the default data source gives no control of the protocol version
+    implementation 'androidx.media3:media3-datasource-okhttp:1.10.0'
 
     implementation 'org.greenrobot:eventbus:3.3.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0'
@@ -85,6 +88,8 @@ dependencies {
     testImplementation 'org.robolectric:robolectric:4.14.1'
     testImplementation 'io.mockk:mockk:1.13.13'
     testImplementation 'xerces:xercesImpl:2.12.2'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'com.squareup.okhttp3:okhttp-tls:4.12.0'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
 }

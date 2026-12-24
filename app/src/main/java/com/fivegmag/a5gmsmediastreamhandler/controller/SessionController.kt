@@ -55,6 +55,17 @@ class SessionController(
     // the playback request (clause 10.5.1: the union)
     @Volatile private var applicationMetricsConfigurations: List<QoeMetricsRequest> = emptyList()
 
+    // The content delivery protocols (TS 26.512 V19.3.0 clause 4.9.1A, table 13.2.4-4) of the playback request, which the delivery-protocol parameters of
+    // the 3GPP Service URL give, and of the application, which gives them in desiredContentDeliveryConfiguration of the Media Player configuration.
+    // Implementation choice, text silent: the request of the Service URL takes precedence, as its client data reporting mode does (table 12.4-1)
+    @Volatile private var playbackDeliveryProtocols: List<String>? = null
+    @Volatile private var applicationDeliveryProtocols: List<String>? = null
+
+    fun setApplicationDeliveryProtocols(protocols: List<String>?) {
+        applicationDeliveryProtocols = protocols
+        exoPlayerAdapter.setDeliveryProtocols(playbackDeliveryProtocols ?: applicationDeliveryProtocols)
+    }
+
     fun setApplicationMetricsConfigurations(requests: List<QoeMetricsRequest>) {
         applicationMetricsConfigurations = requests.filter { CmcdSchemes.KEYS.containsKey(it.scheme) }
     }
@@ -113,6 +124,9 @@ class SessionController(
 
         // the mode of the 3GPP Service URL (table 12.4-1) and the client data reporting of the Media Player Entry (clause 10.5.1); the mode
         // is a setting of this playback, so a later playback without one does not keep it
+        // the content delivery protocols are a setting of this playback too
+        playbackDeliveryProtocols = playbackRequest.deliveryProtocols?.toList()
+        exoPlayerAdapter.setDeliveryProtocols(playbackDeliveryProtocols ?: applicationDeliveryProtocols)
         exoPlayerAdapter.configureCmcdMediaPlayerEntry(playbackRequest.clientDataReporting.orEmpty(), playbackRequest.clientDataReportingMode, playbackRequest.mediaPlayerEntryContext)
         // CMCD is reported only for the classes that the provisioned metrics schemes name
         val cmcdRequests = playbackRequest.qoeMetricsRequests + applicationMetricsConfigurations

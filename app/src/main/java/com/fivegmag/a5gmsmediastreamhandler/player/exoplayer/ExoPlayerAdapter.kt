@@ -11,6 +11,9 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.upstream.CmcdConfiguration
 import androidx.media3.exoplayer.ExoPlayer
@@ -269,6 +272,13 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         mediaSettingsSelector?.let { selector -> onPlayerThread { selector.select(settings) } }
     }
 
+    // the content delivery protocols that the playback requests offer (see ContentDelivery); read when a request is made
+    @Volatile private var deliveryProtocols: List<String>? = null
+
+    override fun setDeliveryProtocols(protocols: List<String>?) {
+        deliveryProtocols = protocols
+    }
+
     override fun setServiceDescriptionId(id: Long?) {
         serviceDescriptionId = id
         serviceOperationPoints.serviceDescriptionSelected(id)
@@ -309,8 +319,14 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         val osVersion = android.os.Build.VERSION.RELEASE
         val modifiedUserAgent =
             "${UserAgentTokens.FIVE_G_MS_MEDIA_STREAM_HANDLER} $defaultUserAgent (Android $osVersion; $deviceName)"
-        val httpDataSourceFactory: HttpDataSource.Factory = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
+        // the HTTP stack is OkHttp, whose protocols the Media Player chooses by the content delivery protocols that it was asked for (ContentDelivery);
+        // the time-outs are those of the default data source (8 seconds), redirects between http and https are followed as before
+        val httpClient = OkHttpClient.Builder()
+            .connectTimeout(DefaultHttpDataSource.DEFAULT_CONNECT_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(DefaultHttpDataSource.DEFAULT_READ_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
+            .followSslRedirects(true)
+            .build()
+        val httpDataSourceFactory: HttpDataSource.Factory = OkHttpDataSource.Factory(ProtocolSelectingCallFactory(httpClient) { deliveryProtocols })
             .setUserAgent(modifiedUserAgent)
 
         // the downloads go through M4d like the playback does, but do not count in the throughput of the playback; every request cites the

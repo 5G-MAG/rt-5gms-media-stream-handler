@@ -309,6 +309,14 @@ class MediaSessionHandlerAdapter() {
      */
     fun setMediaSettings(settings: List<com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaSettingSelection>) = exoPlayerAdapter.setMediaSettings(settings)
 
+    /**
+     * deliveryProtocols of desiredContentDeliveryConfiguration in the Media Player configuration (clause 13.2.4, table 13.2.4-4; values of
+     * DeliveryProtocols), in decreasing order of preference: the Media Player uses the most preferred one that it supports (clause 4.9.1A). The
+     * delivery-protocol parameters of a 3GPP Service URL take precedence. The multipath preference of the same object is not supported: the
+     * Media Player has no multipath transport.
+     */
+    fun setDeliveryProtocols(protocols: List<String>?) = sessionController.setApplicationDeliveryProtocols(protocols)
+
     /** serviceDescriptionId of the Media Player configuration (clause 13.2.4): selects the service description that applies. Takes effect for the next playback. */
     fun setServiceDescriptionId(id: Long?) = exoPlayerAdapter.setServiceDescriptionId(id)
 
