@@ -37,6 +37,7 @@ import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.ExoPlayerAdapter
 import com.fivegmag.a5gmsmediastreamhandler.service.DynamicPolicyListener
 import com.fivegmag.a5gmsmediastreamhandler.service.DynamicPolicyPayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.GeneralSessionListener
+import com.fivegmag.a5gmsmediastreamhandler.service.SessionTerminationStopsMediaPlayer
 import com.fivegmag.a5gmsmediastreamhandler.service.InitialBitRateRecommendation
 import com.fivegmag.a5gmsmediastreamhandler.service.MediaPlayerNotificationForwarder
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistanceListener
@@ -133,6 +134,8 @@ class MediaSessionHandlerAdapter() {
         }
         // the start of a media delivery session (TS 26.510 V19.2.0 clause 5.4.4): the Media Access Function asks for the initial bit rate recommendation
         incomingMessageHandler.onSessionHandlingActivated = initialBitRateRecommendation::onSessionStarted
+        // the end of a media delivery session (step 16 of clause 5.12.3 of TS 26.501): the Media Session Handler stops the Media Player
+        incomingMessageHandler.onSessionHandlingTerminated = SessionTerminationStopsMediaPlayer(exoPlayerAdapter)::onSessionTerminated
         incomingMessageHandler.onPlayerCapabilitiesRequest = { mediaDeliverySessionId ->
             outgoingMessageHandler.sendClientApiRequest(
                 SessionHandlerMessageTypes.GET_PLAYER_CAPABILITIES_REPLY,

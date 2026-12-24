@@ -36,6 +36,9 @@ class IncomingMessageHandler() {
     /** The media delivery session has started (the SESSION_HANDLING_ACTIVATED notification, TS 26.510 V19.2.0 table 11.2.3-2): its identifier */
     var onSessionHandlingActivated: ((String?) -> Unit)? = null
 
+    /** The Media Session Handler ended the media delivery session (the SESSION_HANDLING_TERMINATED notification, table 11.2.3-2): its identifier */
+    var onSessionHandlingTerminated: ((String?) -> Unit)? = null
+
     @UnstableApi
     private val incomingMessenger = Messenger(IncomingHandler())
 
@@ -126,6 +129,9 @@ class IncomingMessageHandler() {
                     }
                     if (event == com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents.Notification.SESSION_HANDLING_ACTIVATED) {
                         onSessionHandlingActivated?.invoke(msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER))
+                    }
+                    if (event == com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents.Notification.SESSION_HANDLING_TERMINATED) {
+                        onSessionHandlingTerminated?.invoke(msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER))
                     }
                     if (event == com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents.DynamicPolicy.QOS_MONITORING_RESULTS) {
                         @Suppress("DEPRECATION")
