@@ -110,6 +110,49 @@ class MediaPlayerMediaNotifierTest {
         assertEquals(listOf(Events.BUFFER_EMPTY), events())
     }
 
+    // "Sent when the media playback platform reports stalled.": the player waits for data for three seconds, after it was ready to play
+    private fun stallNotifier(): MediaPlayerMediaNotifier =
+        MediaPlayerMediaNotifier(player, { "sid-1" }, { now }, android.os.Handler(android.os.Looper.getMainLooper()), 3000L) { notifications.add(it) }
+
+    private fun idle(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+
+    @Test
+    fun case_fbf33b7a4eb4_aWaitForDataThatLastsThreeSecondsIsAStallNotifiedOncePerStall() {
+        val stall = stallNotifier()
+        every { player.currentTracks } returns tracks(group("1", MimeTypes.VIDEO_H264))
+        stall.onPlaybackStateChanged(Player.STATE_READY)
+        every { player.playbackState } returns Player.STATE_BUFFERING
+        stall.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        idle(2900)
+        assertEquals(listOf(Events.BUFFER_EMPTY), events())
+        idle(200)
+        idle(5000)
+        assertEquals(listOf(Events.BUFFER_EMPTY, Events.PLAYBACK_STALLED), events())
+        assertEquals("sid-1", notifications.last().mediaDeliverySessionId)
+        every { player.playbackState } returns Player.STATE_READY
+        stall.onPlaybackStateChanged(Player.STATE_READY)
+        every { player.playbackState } returns Player.STATE_BUFFERING
+        stall.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        idle(3100)
+        assertEquals(2, events().count { it == Events.PLAYBACK_STALLED })
+    }
+
+    @Test
+    fun case_fbf33b7a4eb4_aWaitThatEndsBeforeThreeSecondsOrComesBeforePlaybackWasReadyIsNoStall() {
+        val stall = stallNotifier()
+        every { player.currentTracks } returns tracks(group("1", MimeTypes.VIDEO_H264))
+        every { player.playbackState } returns Player.STATE_BUFFERING
+        stall.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        idle(10_000)
+        stall.onPlaybackStateChanged(Player.STATE_READY)
+        stall.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        idle(2000)
+        every { player.playbackState } returns Player.STATE_READY
+        stall.onPlaybackStateChanged(Player.STATE_READY)
+        idle(10_000)
+        assertTrue(events().none { it == Events.PLAYBACK_STALLED })
+    }
+
     private fun manifest(type: String, availabilityStartTime: String) = DashManifestParser().parse(
         android.net.Uri.parse("http://example.com/live.mpd"),
         """<?xml version="1.0"?>

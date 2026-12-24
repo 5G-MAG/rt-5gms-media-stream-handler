@@ -382,7 +382,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         playerInstance.addAnalyticsListener(EventLogger())
         notifier = MediaPlayerNotifier(playerInstance, { cmcdSessionId }) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
-        mediaNotifier = MediaPlayerMediaNotifier(playerInstance, { cmcdSessionId }) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
+        mediaNotifier = MediaPlayerMediaNotifier(playerInstance, { cmcdSessionId }, handler = handler) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
         serviceDescriptionMonitor?.release()
         serviceDescriptionMonitor = ServiceDescriptionMonitor(

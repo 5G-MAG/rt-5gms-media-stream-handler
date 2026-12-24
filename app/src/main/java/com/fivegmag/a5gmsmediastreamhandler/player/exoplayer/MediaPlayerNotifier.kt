@@ -35,8 +35,8 @@ fun interface MediaPlayerNotificationListener {
  * reason of table 13.2.5-2. Of the buffer events only PLAYBACK_WAITING is given: its definition ("the media playback has stopped because of a
  * temporary lack of data") is the rebuffering of Media3 while playing, outside a seek. Implementation choice, text silent on the mapping, see
  * CR-042 (open item O-18). BUFFER_EMPTY and BUFFER_LOADED carry a media type: they are given by MediaPlayerMediaNotifier. PLAYBACK_STALLED
- * ("the media playback platform reports stalled") has no counterpart of its own: Media3 reports no stall apart from the buffering, which is
- * PLAYBACK_WAITING here, and the text does not say how the two differ.
+ * ("the media playback platform reports stalled") is given by MediaPlayerMediaNotifier for a wait for data that lasts three seconds, where
+ * PLAYBACK_WAITING is any wait.
  */
 class MediaPlayerNotifier(
     private val player: Player,

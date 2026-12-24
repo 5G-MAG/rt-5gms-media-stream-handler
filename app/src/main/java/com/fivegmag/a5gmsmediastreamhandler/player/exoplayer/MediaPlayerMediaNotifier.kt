@@ -75,6 +75,9 @@ object MediaTypes {
  * - BUFFER_EMPTY and BUFFER_LOADED: "the media playback platform's buffer state changes to stalled" and back to loaded. Media3 has one buffer
  *   state for the player, not one for each media type: it is notified for each media type that the player plays. Implementation choice, text
  *   silent on the mapping;
+ * - PLAYBACK_STALLED: "the media playback platform reports stalled": the player has waited for data for [stalledAfterMs] (three seconds, as the
+ *   stalled event of an HTML media element is raised after about three seconds without data) after it was ready to play, once for each wait.
+ *   Media3 reports no stall of its own and the text gives no time; implementation choice. A shorter wait is PLAYBACK_WAITING (see MediaPlayerNotifier);
  * - AST_IN_FUTURE: playback will not start yet because the availabilityStartTime of the MPD is in the future, with the time before it starts.
  */
 @UnstableApi
@@ -82,15 +85,23 @@ class MediaPlayerMediaNotifier(
     private val player: Player,
     private val mediaDeliverySessionId: () -> String?,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val handler: android.os.Handler? = null,
+    private val stalledAfterMs: Long = 3000L,
     private val emit: (MediaPlayerNotification) -> Unit
 ) : Player.Listener {
     private var sourceInitialized = false
     private var available: Map<String, List<String>> = emptyMap()
     private var bufferEmpty = false
     private var astNotified = false
+    private var wasReady = false
+    private val stalled = Runnable {
+        if (player.playbackState == Player.STATE_BUFFERING) notify(MediaPlayerNotificationEvents.PLAYBACK_STALLED)
+    }
 
     /** The media is replaced or removed: what was known of it is gone */
     fun mediaReset() {
+        handler?.removeCallbacks(stalled)
+        wasReady = false
         sourceInitialized = false
         available = emptyMap()
         bufferEmpty = false
@@ -115,15 +126,28 @@ class MediaPlayerMediaNotifier(
 
     override fun onPlaybackStateChanged(playbackState: Int) {
         when (playbackState) {
-            Player.STATE_BUFFERING -> if (!bufferEmpty) {
-                bufferEmpty = true
-                MediaTypes.played(player.currentTracks).forEach { notify(MediaPlayerNotificationEvents.BUFFER_EMPTY, it) }
+            Player.STATE_BUFFERING -> {
+                if (!bufferEmpty) {
+                    bufferEmpty = true
+                    MediaTypes.played(player.currentTracks).forEach { notify(MediaPlayerNotificationEvents.BUFFER_EMPTY, it) }
+                }
+                if (wasReady) {
+                    handler?.removeCallbacks(stalled)
+                    handler?.postDelayed(stalled, stalledAfterMs)
+                }
             }
-            Player.STATE_READY -> if (bufferEmpty) {
+            Player.STATE_READY -> {
+                wasReady = true
+                handler?.removeCallbacks(stalled)
+                if (bufferEmpty) {
+                    bufferEmpty = false
+                    MediaTypes.played(player.currentTracks).forEach { notify(MediaPlayerNotificationEvents.BUFFER_LOADED, it) }
+                }
+            }
+            Player.STATE_ENDED, Player.STATE_IDLE -> {
                 bufferEmpty = false
-                MediaTypes.played(player.currentTracks).forEach { notify(MediaPlayerNotificationEvents.BUFFER_LOADED, it) }
+                handler?.removeCallbacks(stalled)
             }
-            Player.STATE_ENDED, Player.STATE_IDLE -> bufferEmpty = false
         }
     }
 
