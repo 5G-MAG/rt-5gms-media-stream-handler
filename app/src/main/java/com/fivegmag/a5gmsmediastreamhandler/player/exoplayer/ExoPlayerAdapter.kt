@@ -72,6 +72,9 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     // the notifications about the media and the buffer (SOURCE_INITIALIZED, AVAILABLE_MEDIA_CHANGED, BUFFER_EMPTY, BUFFER_LOADED, AST_IN_FUTURE)
     private var mediaNotifier: MediaPlayerMediaNotifier? = null
 
+    // SERVICE_DESCRIPTION_VIOLATED: the operative Service Operation Point is compared with what the player does
+    private var serviceDescriptionMonitor: ServiceDescriptionMonitor? = null
+
     // the download and store function (clause 13.2.3.7A); the executors are those of the downloads of this instance
     private var downloads: MediaDownloads? = null
     private var downloadWorker: java.util.concurrent.ExecutorService? = null
@@ -115,6 +118,12 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // clause 3 says a report uses only one data transmission mode and clause 6 has a server ignore the query argument when a CMCD header is
         // present, so the header would discard the other keys. Implementation choice, texts conflicting, see CR-034 (open item O-27): clause 10.1A (the
         // header on all media requests) against clause 10.5.1 (the mode follows the configuration), the more specific, and CTA-5004-B. Other requests get the header.
+        // CMCD data is in the headers CMCD-Object, CMCD-Request, CMCD-Session and CMCD-Status or in the CMCD query argument of the request (CTA-5004-B)
+        fun carriesCmcdData(dataSpec: androidx.media3.datasource.DataSpec): Boolean =
+            dataSpec.httpRequestHeaders.keys.any { key -> CMCD_HEADERS.any { it.equals(key, ignoreCase = true) } } ||
+                dataSpec.uri.getQueryParameter(CmcdMediaPlayerEntry.QUERY_PARAMETER) != null
+        private val CMCD_HEADERS = listOf("CMCD-Object", "CMCD-Request", "CMCD-Session", "CMCD-Status")
+
         fun withSessionIdentifierHeader(dataSpec: androidx.media3.datasource.DataSpec, sessionId: String?, useQueryParameters: Boolean): androidx.media3.datasource.DataSpec {
             if (sessionId == null || !useQueryParameters) return dataSpec
             if (dataSpec.httpRequestHeaders.keys.any { it.equals("CMCD-Session", ignoreCase = true) }) return dataSpec
@@ -322,16 +331,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
                 dataSource
             }
         // the Media Player Entry restricts the CMCD data per request (clause 10.5.1): it is reduced here, where the request is known
-        val dataSourceFactory = ResolvingDataSource.Factory(listenedDataSourceFactory, object : ResolvingDataSource.Resolver {
-            override fun resolveDataSpec(dataSpec: androidx.media3.datasource.DataSpec) =
-                withSessionIdentifierHeader(
-                    CmcdMediaPlayerEntry.resolve(
-                        dataSpec, cmcdCurrentEntries(), { isCmcdKeyConfigured(it) }, cmcdApplicationReporting, cmcdContentId, adaptationSetOfRequests.idOf(dataSpec.uri.toString()),
-                        cmcdEventEntries.isNotEmpty()
-                    ),
-                    cmcdSessionId, getCmcdUsesQueryParameters(cmcdUrlMode, cmcdApplicationSetting, cmcdEntries)
-                )
-        })
+        val dataSourceFactory = ResolvingDataSource.Factory(listenedDataSourceFactory, ResolvingDataSource.Resolver { dataSpec -> resolveMediaRequest(dataSpec) })
 
         val cmcdConfigurationFactory = object : CmcdConfiguration.Factory {
             override fun createCmcdConfiguration(mediaItem: MediaItem): CmcdConfiguration {
@@ -375,6 +375,11 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             .also { playerInstance.addListener(it) }
         mediaNotifier = MediaPlayerMediaNotifier(playerInstance, { cmcdSessionId }) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
+        serviceDescriptionMonitor?.release()
+        serviceDescriptionMonitor = ServiceDescriptionMonitor(
+            playerInstance, { serviceOperationPoints.points().getOrNull(serviceOperationPoints.operative()) }, { cmcdSessionId }, handler
+        ) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
+            .also { playerInstance.addListener(it) }
         playerInstance.addListener(serviceDescriptionEventListener())
         playerInstance.addAnalyticsListener(transportConnections)
         bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()
@@ -386,6 +391,19 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             ExoPlayerListener(playerInstance, playerView, eventBus)
         playerInstance.addAnalyticsListener(playerListener)
         transferListenerRef = playerListener
+    }
+
+    // a media request as it goes to M4d: restricted by the Media Player Entry, citing the session (clause 10.1A); CMCD_DATA_GENERATED when it carries CMCD data
+    internal fun resolveMediaRequest(dataSpec: androidx.media3.datasource.DataSpec): androidx.media3.datasource.DataSpec {
+        val resolved = withSessionIdentifierHeader(
+            CmcdMediaPlayerEntry.resolve(
+                dataSpec, cmcdCurrentEntries(), { isCmcdKeyConfigured(it) }, cmcdApplicationReporting, cmcdContentId, adaptationSetOfRequests.idOf(dataSpec.uri.toString()),
+                cmcdEventEntries.isNotEmpty()
+            ),
+            cmcdSessionId, getCmcdUsesQueryParameters(cmcdUrlMode, cmcdApplicationSetting, cmcdEntries)
+        )
+        if (carriesCmcdData(resolved)) onPlayerThread { notifier?.notify(MediaPlayerNotificationEvents.CMCD_DATA_GENERATED) }
+        return resolved
     }
 
     // The playback position on the time of the period (see ServiceDescriptionActivation.periodPositionMs): the window of a live presentation slides
@@ -446,6 +464,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         transportConnections.clear()
         serviceOperationPoints.clear()
         mediaNotifier?.mediaReset()
+        serviceDescriptionMonitor?.mediaReset()
 
         val mediaItem: MediaItem
         when (contentType) {
@@ -567,6 +586,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         transportConnections.clear()
         serviceOperationPoints.clear()
         mediaNotifier?.mediaReset()
+        serviceDescriptionMonitor?.mediaReset()
         playerInstance.stop()
         playerInstance.clearMediaItems()
         activeMediaItem = null
@@ -575,6 +595,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     }
 
     override fun destroy() {
+        serviceDescriptionMonitor?.release()
         downloads?.release()
         downloadWorker?.shutdownNow()
         downloadScheduler?.shutdownNow()

@@ -72,6 +72,16 @@ class MediaPlayerNotificationPayloadsTest {
         assertEquals(false, ast.toBundle().containsKey(SessionHandlerBundleKeys.MEDIA_TYPE))
     }
 
+    // Table 13.2.5-1: SERVICE_DESCRIPTION_VIOLATED has the parameters of the service description that are not met
+    @Test
+    fun case_fbf33b7a4eb4_theUnmetParametersOfAServiceDescriptionAreInThePayload() {
+        val payload = MediaPlayerNotificationPayloads.of(
+            MediaPlayerNotification(MediaPlayerNotificationEvents.SERVICE_DESCRIPTION_VIOLATED, "sid-1", unmetParameters = listOf("latency.max", "playbackRate.min"))
+        )
+        assertEquals(listOf("latency.max", "playbackRate.min"), payload[SessionHandlerBundleKeys.UNMET_PARAMETERS])
+        assertEquals(arrayListOf("latency.max", "playbackRate.min"), payload.toBundle().getStringArrayList(SessionHandlerBundleKeys.UNMET_PARAMETERS))
+    }
+
     @Test
     fun case_90dd7e47ac56_anErrorNotificationHasItsReason() {
         val payload = MediaPlayerNotificationPayloads.of(
