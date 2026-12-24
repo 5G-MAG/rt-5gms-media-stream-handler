@@ -138,20 +138,24 @@ class OutgoingMessageHandler {
         sendMessageByTypeAndBundle(SessionHandlerMessageTypes.START_PLAYBACK_BY_SERVICE_LIST_ENTRY_MESSAGE, bundle)
     }
 
-    fun updatePlaybackState(state: String) {
+    /** The state of the player; it cites the media delivery session that is being played, if there is one (TS 26.510 V19.2.0 clause 5.4.2.1) */
+    fun updatePlaybackState(state: String, mediaDeliverySessionIdentifier: String? = null) {
         if (!canSendMessage()) {
             return
         }
         val bundle = Bundle()
         bundle.putString("playbackState", state)
+        mediaDeliverySessionIdentifier?.let { bundle.putString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER, it) }
         sendMessageByTypeAndBundle(SessionHandlerMessageTypes.STATUS_MESSAGE, bundle)
     }
 
-    fun notifyManifest(event: ManifestProcessedEvent) {
+    /** The properties of the MPD that the player processed; they cite the media delivery session that is being played, if there is one (clause 5.4.2.1) */
+    fun notifyManifest(event: ManifestProcessedEvent, mediaDeliverySessionIdentifier: String? = null) {
         if (!canSendMessage()) {
             return
         }
         val bundle = Bundle()
+        mediaDeliverySessionIdentifier?.let { bundle.putString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER, it) }
         bundle.putBoolean(SessionHandlerBundleKeys.MPD_DYNAMIC, event.dynamic)
         // absent properties of the MPD (a live presentation has no duration) are not put in the bundle
         event.durationMs?.let { bundle.putLong(SessionHandlerBundleKeys.MPD_DURATION_MS, it) }

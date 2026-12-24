@@ -67,6 +67,10 @@ class SessionController(
 
     private var cellInfoListener: Any? = null
 
+    // the media delivery session that the playback in progress belongs to, which the messages to the Media Session Handler cite (TS 26.510 V19.2.0
+    // clause 5.4.2.1); it is the one of the latest playback request, none if that gave none
+    @Volatile private var mediaDeliverySessionIdentifier: String? = null
+
     // the platform does not always push a change of the serving cell (a Pixel did not after a gNB with another cell identity came up), so the cell
     // information is asked for again while the session runs (clause 5.3.6.1: a location change is reported)
     private val refreshHandler = Handler(Looper.getMainLooper())
@@ -100,6 +104,7 @@ class SessionController(
 
     @UnstableApi
     override fun handleTriggerPlayback(playbackRequest: PlaybackRequest) {
+        mediaDeliverySessionIdentifier = playbackRequest.mediaDeliverySessionIdentifier
         // the controllers that report the location are registered by now: ask again, the answer of initialize() may have come before them
         requestCellInfoUpdates()
         // Fire PlaybackStartTriggerEvent for Playout Delay for Media Start-up metric (TS 26.247 clause 10.2.9)
@@ -175,12 +180,12 @@ class SessionController(
     @Subscribe(threadMode = ThreadMode.MAIN)
     @UnstableApi
     override fun onPlaybackStateChangedEvent(event: PlaybackStateChangedEvent) {
-        outgoingMessageHandler.updatePlaybackState(event.playbackState)
+        outgoingMessageHandler.updatePlaybackState(event.playbackState, mediaDeliverySessionIdentifier)
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     override fun onManifestProcessedEvent(event: ManifestProcessedEvent) {
-        outgoingMessageHandler.notifyManifest(event)
+        outgoingMessageHandler.notifyManifest(event, mediaDeliverySessionIdentifier)
     }
 
     override fun resetState() {
