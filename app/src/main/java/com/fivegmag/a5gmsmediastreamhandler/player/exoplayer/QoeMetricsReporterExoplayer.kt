@@ -29,6 +29,7 @@ import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeReport
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.ReceptionReport
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.VrMetric
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.Delimiter
+import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.LocationsAndDelimiter
 import com.fivegmag.a5gmsmediastreamhandler.controller.MetricThresholdCrossedEvent
 import com.fivegmag.a5gmsmediastreamhandler.controller.ThresholdCrossing
 import com.fivegmag.a5gmsmediastreamhandler.controller.ThresholdMonitor
@@ -94,6 +95,11 @@ class QoeMetricsReporterExoplayer(
 
     // PlayList tracking per TS 26.247 clause 10.2.6
     private val playListTracker: PlayListTracker = PlayListTracker(exoPlayerAdapter)
+
+    // The UE location of the reports (TS 26.510 V19.2.0 table 8.2.3.1-1: populated when locationReporting of the Service Access Information is true): the
+    // cells that served the UE during the period of the report, from the cell information that the Media Stream Handler posts on the event bus
+    private val servingCellLocations = ServingCellLocations()
+    private var servingCellBus: EventBus? = null
 
     // The notifications of the Media Player about the metrics (TS 26.512 V19.3.0 table 13.2.5-1: METRIC_ADDED, METRIC_CHANGED, METRIC_UPDATED and
     // METRICS_CHANGED); the trackers tell when they record a value, a change of the configuration is told by setLastQoeMetricsRequest
@@ -176,7 +182,16 @@ class QoeMetricsReporterExoplayer(
     override fun initialize(lastQoeMetricsRequest: QoeMetricsRequest) {
         sessionStartMs = clock()
         setLastQoeMetricsRequest(lastQoeMetricsRequest)
+        listenToServingCells()
         startCollecting(lastQoeMetricsRequest)
+    }
+
+    private fun listenToServingCells() {
+        val bus = exoPlayerAdapter.eventBus
+        if (servingCellBus === bus) return
+        servingCellBus?.unregister(servingCellLocations)
+        bus.register(servingCellLocations)
+        servingCellBus = bus
     }
 
     /**
@@ -370,6 +385,14 @@ class QoeMetricsReporterExoplayer(
                 return ""
             }
 
+            // locationReporting: the UE location is populated, when the cells that served it are known; false or omitted: it is not (the supplemental
+            // event exposure fields stand between the third and the fourth delimiter, see QoeReport)
+            val locations = if (qoeMetricsRequest.locationReporting) servingCellLocations.locations() else null
+            if (locations != null) {
+                qoeMetricsReport.delimiters = arrayListOf(Delimiter(), Delimiter(), Delimiter())
+                qoeMetricsReport.locationsAndDelimiter = LocationsAndDelimiter(locations)
+            }
+
             val receptionReport =
                 ReceptionReport(qoeReport = qoeMetricsReport, contentUri = exoPlayerAdapter.getCurrentManifestUrl())
             receptionReport.schemaVersion = "TSG105-Rel18"
@@ -380,6 +403,7 @@ class QoeMetricsReporterExoplayer(
             receptionReport.xsi = XmlSchemaStrings.THREE_GPP_METADATA_2017_HSD_RECEPTION_REPORT.XSI
             receptionReport.sv = XmlSchemaStrings.THREE_GPP_METADATA_2017_HSD_RECEPTION_REPORT.SV
             receptionReport.sup = "urn:3gpp:metadata:2016:PSS:SupplementQoEMetric"
+            if (locations != null) receptionReport.evex = "urn:3gpp:metadata:2024:PSS:SupplementalEventExposureReportingFields"
             if (asksForVr) receptionReport.vr = XmlSchemaStrings.THREE_GPP_METADATA_2020_VR_METRICS.SCHEMA
             receptionReport.clientId = reportingClientId
             receptionReport.delimiter = Delimiter()
@@ -455,6 +479,9 @@ class QoeMetricsReporterExoplayer(
 
     override fun reset() {
         resetState()
+        servingCellBus?.unregister(servingCellLocations)
+        servingCellBus = null
+        servingCellLocations.reset()
         stopCollecting()
         lastQoeMetricsRequest = null
         metricsNotifier.reset()
@@ -462,6 +489,7 @@ class QoeMetricsReporterExoplayer(
 
     @SuppressLint("Range")
     override fun resetState() {
+        servingCellLocations.startNewPeriod()
         representationSwitchTracker.reset()
 
         bufferLevelTracker.reset()
