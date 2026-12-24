@@ -141,8 +141,10 @@ class ConsumptionReporterExoplayer(
         val mimeType = mediaLoadData.trackFormat!!.containerMimeType
         val duration = 0
 
-        // If we have a previous entry in the list of consumption reporting units with the same media type then we can calculate the duration now
-        val existingEntry = consumptionReportingUnitList.find { it.mimeType == mimeType }
+        // If we have a previous entry in the list of consumption reporting units with the same media type then we can calculate the duration now.
+        // It is the unit of the type that is still open: units that ended at an earlier change of the Representation stay in the list until the
+        // next report and keep their own period, so that the units follow each other with no gap and no overlap.
+        val existingEntry = consumptionReportingUnitList.lastOrNull { it.mimeType == mimeType && !it.finished }
         if (existingEntry != null) {
             existingEntry.duration =
                 utils.calculateTimestampDifferenceInSeconds(existingEntry.startTime, startTime)
