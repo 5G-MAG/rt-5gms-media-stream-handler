@@ -52,6 +52,9 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     private val notificationListeners = java.util.concurrent.CopyOnWriteArrayList<MediaPlayerNotificationListener>()
     private var notifier: MediaPlayerNotifier? = null
 
+    // the end of the media that was loaded for each media type, for the status information bufferLength of one media type
+    internal val mediaBufferLengths = MediaBufferLengths()
+
     // the transport connections of reference point M4d (table 13.2.6-3): a change is the notification TRANSPORT_CONNECTION_STATUS_CHANGED (table 13.2.5-1)
     private val transportConnections = TransportConnections { status ->
         notifier?.notify(MediaPlayerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = status)
@@ -395,6 +398,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         }
         playerInstance.addListener(serviceDescriptionEventListener())
         playerInstance.addAnalyticsListener(transportConnections)
+        playerInstance.addAnalyticsListener(mediaBufferLengths)
         bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()
         this.context = context
         playerView = exoPlayerView
@@ -483,6 +487,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // Reset listener state for new presentation
         playerListener.newPlaybackSession()
         transportConnections.clear()
+        mediaBufferLengths.clear()
         serviceOperationPoints.clear()
         mediaNotifier?.mediaReset()
         serviceDescriptionMonitor?.mediaReset()
@@ -617,6 +622,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         requireSession(mediaDeliverySessionId)
         downloads?.cancelActive()
         transportConnections.clear()
+        mediaBufferLengths.clear()
         serviceOperationPoints.clear()
         mediaNotifier?.mediaReset()
         serviceDescriptionMonitor?.mediaReset()
@@ -689,7 +695,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             StatusInformation.AVAILABLE_SERVICE_DESCRIPTIONS -> return availableServiceDescriptions()
             StatusInformation.STATE -> return getMediaPlayerState()
             StatusInformation.AVERAGE_THROUGHPUT -> return getAverageThroughput()
-            StatusInformation.BUFFER_LENGTH -> return getBufferLengthInSeconds()
+            StatusInformation.BUFFER_LENGTH -> return getBufferLengthInSeconds(mediaType)
             StatusInformation.LIVE_LATENCY -> return getLiveLatencyInSeconds()
             StatusInformation.MEDIA_TIME -> return playerInstance.currentPosition / 1000.0
             StatusInformation.PLAYBACK_RATE -> return playerInstance.playbackParameters.speed.toDouble()
@@ -708,9 +714,16 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         return (serviceOperationPoints.declaredIds() + serviceDescriptions.map { it.id }).distinct().map { AvailableServiceDescription(it, declared[it]) }
     }
 
-    // the minimum of the buffer lengths of the media types; NaN if the presentation has no adaptation sets (no tracks)
-    private fun getBufferLengthInSeconds(): Double =
-        if (playerInstance.currentTracks.isEmpty) Double.NaN else getBufferLength() / 1000.0
+    // Without a media type the minimum of the buffer lengths of the media types (what Media3 buffers); NaN if the presentation has no adaptation sets (no
+    // tracks). With one: its own buffer length, NaN for a value that is not one of video, audio and subtitle (all is not a media type of this status) and for
+    // a media type that the presentation does not contain (table 13.2.6-1)
+    private fun getBufferLengthInSeconds(mediaType: String? = null): Double {
+        val tracks = playerInstance.currentTracks
+        if (tracks.isEmpty) return Double.NaN
+        if (mediaType == null) return getBufferLength() / 1000.0
+        if (mediaType !in MediaTypes.ORDER || tracks.groups.none { MediaTypes.of(it.type) == mediaType }) return Double.NaN
+        return mediaBufferLengths.lengthMs(mediaType, MediaTypes.played(tracks), getBufferLength()) / 1000.0
+    }
 
     // null while the player has no latency measurement (it is not playing a live stream). Implementation choice, text silent, see CR-042 (open item
     // O-36): table 13.2.6-1 gives no value for a stream that is not live; no value is made up (not NaN, not the raw unset value of Media3)
