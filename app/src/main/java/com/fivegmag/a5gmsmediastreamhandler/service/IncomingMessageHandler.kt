@@ -11,6 +11,7 @@ import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerMessageTypes
 import com.fivegmag.a5gmscommonlibrary.models.StreamingAccess
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsRequest
 import com.fivegmag.a5gmscommonlibrary.session.PlaybackRequest
+import com.fivegmag.a5gmscommonlibrary.session.StreamingRequest
 import com.fivegmag.a5gmsmediastreamhandler.controller.IConsumptionReportingController
 import com.fivegmag.a5gmsmediastreamhandler.controller.IQoEMetricsReportingController
 import com.fivegmag.a5gmsmediastreamhandler.controller.ISessionController
@@ -39,6 +40,9 @@ class IncomingMessageHandler() {
     /** The Media Session Handler ended the media delivery session (the SESSION_HANDLING_TERMINATED notification, table 11.2.3-2): its identifier */
     var onSessionHandlingTerminated: ((String?) -> Unit)? = null
 
+    /** The Media Session Handler triggers uplink media streaming (TRIGGER_STREAMING, TS 26.512 V19.3.0 clause 5.1): the request for the Media Streamer */
+    var onStreamingRequest: ((StreamingRequest) -> Unit)? = null
+
     @UnstableApi
     private val incomingMessenger = Messenger(IncomingHandler())
 
@@ -47,6 +51,8 @@ class IncomingMessageHandler() {
         override fun handleMessage(msg: Message) {
             when (msg.what) {
                 SessionHandlerMessageTypes.TRIGGER_PLAYBACK -> handleTriggerPlayback(msg)
+
+                SessionHandlerMessageTypes.TRIGGER_STREAMING -> handleTriggerStreaming(msg)
 
                 SessionHandlerMessageTypes.CMCD_LOCATION_UPDATE -> handleLocationUpdate(msg)
 
@@ -155,6 +161,14 @@ class IncomingMessageHandler() {
             qoeMetricsReportingController.handleTriggerPlayback(playbackRequest)
             sessionController.handleTriggerPlayback(playbackRequest)
         }
+    }
+
+    private fun handleTriggerStreaming(msg: Message) {
+        val bundle: Bundle = msg.data
+        bundle.classLoader = StreamingRequest::class.java.classLoader
+        @Suppress("DEPRECATION")
+        val streamingRequest: StreamingRequest? = bundle.getParcelable(SessionHandlerBundleKeys.STREAMING_REQUEST)
+        if (streamingRequest != null) onStreamingRequest?.invoke(streamingRequest)
     }
 
     /** A client metrics reporting configuration changed (TS 26.510 V19.2.0 clause 5.3.5.1): the CMCD configurations in force now */

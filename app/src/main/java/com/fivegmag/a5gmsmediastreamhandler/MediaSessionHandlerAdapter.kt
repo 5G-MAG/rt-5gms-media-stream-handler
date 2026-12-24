@@ -49,6 +49,8 @@ import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlPayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.IncomingMessageHandler
 import com.fivegmag.a5gmsmediastreamhandler.service.MessengerService
 import com.fivegmag.a5gmsmediastreamhandler.service.OutgoingMessageHandler
+import com.fivegmag.a5gmsmediastreamhandler.streamer.MediaStreamer
+import com.fivegmag.a5gmsmediastreamhandler.streamer.MediaStreamerLink
 
 @UnstableApi
 class MediaSessionHandlerAdapter() {
@@ -75,6 +77,18 @@ class MediaSessionHandlerAdapter() {
     private val notificationForwarder = MediaPlayerNotificationForwarder { messageType, payload ->
         outgoingMessageHandler.sendClientApiRequest(messageType, payload)
     }
+
+    /**
+     * The Media Streamer of uplink media streaming (TS 26.512 V19.3.0 clause 5): the Media Session Handler triggers it when a media delivery session of
+     * an uplink Provisioning Session starts, and ends it with the session. The application (reference point M7u) subscribes to its notifications with
+     * addNotificationListener(), reads its state, and starts and stops streaming with createMediaDeliverySession() and stopMediaStreaming().
+     */
+    val mediaStreamer = MediaStreamer()
+    private val mediaStreamerLink = MediaStreamerLink(
+        mediaStreamer,
+        { messageType, payload -> outgoingMessageHandler.sendClientApiRequest(messageType, payload) },
+        { mediaDeliverySessionIdentifier -> destroyMediaDeliverySession(mediaDeliverySessionIdentifier) }
+    )
 
     /**
      * The package that runs the Media Session Handler. Null (default): the package of the context given to initialize() when the Media Session
@@ -136,6 +150,8 @@ class MediaSessionHandlerAdapter() {
         incomingMessageHandler.onSessionHandlingActivated = initialBitRateRecommendation::onSessionStarted
         // the end of a media delivery session (step 16 of clause 5.12.3 of TS 26.501): the Media Session Handler stops the Media Player
         incomingMessageHandler.onSessionHandlingTerminated = SessionTerminationStopsMediaPlayer(exoPlayerAdapter)::onSessionTerminated
+        // the trigger of uplink media streaming (clause 5.1 of TS 26.512) and the end of the session (clause 6.4 of TS 26.501) reach the Media Streamer
+        mediaStreamerLink.attachTo(incomingMessageHandler)
         incomingMessageHandler.onPlayerCapabilitiesRequest = { mediaDeliverySessionId ->
             outgoingMessageHandler.sendClientApiRequest(
                 SessionHandlerMessageTypes.GET_PLAYER_CAPABILITIES_REPLY,
@@ -336,6 +352,12 @@ class MediaSessionHandlerAdapter() {
         accessToken: String? = null
     ) = outgoingMessageHandler.createMediaDeliverySession(serviceId, contentId, entryPoint, domainNames, accessToken)
 
+    /**
+     * The Stop command of the application to the Media Streamer (TS 26.501 V19.4.0 clause 6.4, step 2): the Media Streamer stops streaming and
+     * releases the uplink transport session, and the media delivery session ends at the Media Session Handler, which releases what it holds for it.
+     */
+    fun stopMediaStreaming(mediaDeliverySessionIdentifier: String) = mediaStreamerLink.stop(mediaDeliverySessionIdentifier)
+
     /** destroyMediaDeliverySession(), table 11.2.2.2-1 */
     fun destroyMediaDeliverySession(mediaDeliverySessionIdentifier: String) =
         outgoingMessageHandler.destroyMediaDeliverySession(mediaDeliverySessionIdentifier)
@@ -484,6 +506,7 @@ class MediaSessionHandlerAdapter() {
             (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(it)
         }
         networkCallback = null
+        mediaStreamer.stop()
         messengerService.reset()
     }
 

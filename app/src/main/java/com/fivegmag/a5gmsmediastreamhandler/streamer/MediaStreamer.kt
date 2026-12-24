@@ -10,6 +10,7 @@ import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.ProtocolSelectingCa
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.TransportConnectionStatus
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.TransportConnections
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -79,7 +80,8 @@ class MediaStreamerEntryResource(val url: String, val contentType: String?, val 
 @OptIn(UnstableApi::class)
 class MediaStreamer(
     client: OkHttpClient = OkHttpClient(),
-    private val capabilities: StreamerCapabilities = StreamerCapabilities(),
+    /** What the Media Streamer can use at reference point M4u: it chooses the Media Streamer Entry by it */
+    @Volatile var capabilities: StreamerCapabilities = StreamerCapabilities(),
     private val executor: Executor = Executors.newSingleThreadExecutor { Thread(it, "5gms-media-streamer").also { thread -> thread.isDaemon = true } },
     /** The vendor-specific comment of the User-Agent (clause 6.2.3.2.1: "may additionally supply a comment element"); null: none */
     userAgentComment: String? = null
@@ -106,14 +108,18 @@ class MediaStreamer(
 
     private val connections = TransportConnections { status -> notify(MediaStreamerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = status) }
 
-    // every request to the 5GMSu AS cites the media delivery session and identifies the Media Stream Handler
-    private val http: Call.Factory = ProtocolSelectingCallFactory(
-        client.newBuilder().addInterceptor { chain ->
-            val builder = chain.request().newBuilder().header("User-Agent", userAgent)
-            mediaDeliverySessionIdentifier?.let { builder.header("CMCD-Session", "sid=\"$it\"") }
-            chain.proceed(builder.build())
-        }.build()
-    ) { deliveryProtocols }
+    // the transport connections are the Media Streamer's own (a pool of its own), so that releasing them leaves those of the application alone
+    private val transport: OkHttpClient = client.newBuilder().connectionPool(ConnectionPool()).addInterceptor { chain ->
+        // every request to the 5GMSu AS cites the media delivery session and identifies the Media Stream Handler
+        val builder = chain.request().newBuilder().header("User-Agent", userAgent)
+        mediaDeliverySessionIdentifier?.let { builder.header("CMCD-Session", "sid=\"$it\"") }
+        chain.proceed(builder.build())
+    }.build()
+
+    private val http: Call.Factory = ProtocolSelectingCallFactory(transport) { deliveryProtocols }
+
+    // the request of the Media Streamer Entry that is on its way
+    @Volatile private var inFlight: Call? = null
 
     /** Subscribes to the notifications of the Media Streamer (reference points M7u and M11u) */
     fun addNotificationListener(listener: MediaPlayerNotificationListener) {
@@ -157,7 +163,9 @@ class MediaStreamer(
             return
         }
         try {
-            http.newCall(request).execute().use { response ->
+            val call = http.newCall(request)
+            inFlight = call
+            call.execute().use { response ->
                 // an answer of any kind means that the connection to the 5GMSu AS is established
                 if (mine != generation) return
                 when (response.code) {
@@ -187,8 +195,39 @@ class MediaStreamer(
         notify(MediaStreamerNotificationEvents.STREAMING_ERROR, reason)
     }
 
-    private fun notify(event: String, errorReason: String? = null, transportConnectionStatus: TransportConnectionStatus? = null) {
-        val notification = MediaPlayerNotification(event, mediaDeliverySessionIdentifier, errorReason, transportConnectionStatus)
+    /**
+     * Ends the session that the Media Streamer serves, when the application sends its Stop command or the Media Session Handler ends the media delivery
+     * session (TS 26.501 V19.4.0 clause 6.4, steps 3 and 4: the client stops, and the uplink transport session is released): the request that is on its
+     * way is cancelled, the transport connections are closed and each is reported with no active path (TRANSPORT_CONNECTION_STATUS_CHANGED, clause 5.9.2
+     * of TS 26.512 V19.3.0; implementation choice, text silent on the release: numberOfActivePaths is 0). A stop for another media delivery session
+     * than the one served (or for none) is not for this Media Streamer.
+     */
+    fun stop(mediaDeliverySessionIdentifier: String? = null) {
+        val ended: String
+        val released: List<TransportConnectionStatus>
+        synchronized(this) {
+            ended = this.mediaDeliverySessionIdentifier ?: return
+            if (mediaDeliverySessionIdentifier != null && mediaDeliverySessionIdentifier != ended) return
+            generation += 1
+            inFlight?.cancel()
+            inFlight = null
+            released = connections.statuses()
+            connections.clear()
+            entryResource = null
+            state = MediaStreamerState.IDLE
+            this.mediaDeliverySessionIdentifier = null
+        }
+        transport.connectionPool.evictAll()
+        released.forEach { notify(MediaStreamerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = it.copy(numberOfActivePaths = 0), sessionId = ended) }
+    }
+
+    private fun notify(
+        event: String,
+        errorReason: String? = null,
+        transportConnectionStatus: TransportConnectionStatus? = null,
+        sessionId: String? = mediaDeliverySessionIdentifier
+    ) {
+        val notification = MediaPlayerNotification(event, sessionId, errorReason, transportConnectionStatus)
         listeners.forEach { it.onNotification(notification) }
     }
 }
