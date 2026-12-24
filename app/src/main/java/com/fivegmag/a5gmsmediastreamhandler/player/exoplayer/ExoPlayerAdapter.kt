@@ -290,6 +290,32 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         httpClient?.connectionPool?.evictAll()
     }
 
+    // the manifest of the media delivery session and where it is served now (see IExoPlayerAdapter.setManifestLocation); read when a request is made
+    @Volatile private var manifestLocation: Pair<String, String?>? = null
+
+    // the URL that the player was given to play: the manifest of the 5GMSd AS or the one that the Media Server in the MBSTF Client hosts, as the session started
+    @Volatile private var attachedUrl: String? = null
+
+    // every URL that the manifest had during this playback: the player may still aim at one that it was started with or that the service left
+    private val manifestAliases = java.util.concurrent.CopyOnWriteArraySet<String>()
+
+    override fun setManifestLocation(manifestUrl: String?, hostedManifestUrl: String?) {
+        if (manifestUrl == null) manifestAliases.clear() else {
+            manifestAliases.add(manifestUrl)
+            hostedManifestUrl?.let { manifestAliases.add(it) }
+        }
+        manifestLocation = manifestUrl?.let { Pair(it, hostedManifestUrl) }
+    }
+
+    // a request for the manifest goes to where the manifest is served now; any other request is left alone
+    private fun routeManifest(dataSpec: androidx.media3.datasource.DataSpec): androidx.media3.datasource.DataSpec {
+        val (manifestUrl, hostedManifestUrl) = manifestLocation ?: return dataSpec
+        val aimed = dataSpec.uri.toString()
+        if (aimed != attachedUrl && !manifestAliases.contains(aimed)) return dataSpec
+        val target = hostedManifestUrl ?: manifestUrl
+        return if (target == aimed) dataSpec else dataSpec.withUri(android.net.Uri.parse(target))
+    }
+
     override fun setServiceDescriptionId(id: Long?) {
         serviceDescriptionId = id
         serviceOperationPoints.serviceDescriptionSelected(id)
@@ -447,7 +473,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     }
 
     // a media request as it goes to M4d: restricted by the Media Player Entry, citing the session (clause 10.1A); CMCD_DATA_GENERATED when it carries CMCD data
-    internal fun resolveMediaRequest(dataSpec: androidx.media3.datasource.DataSpec): androidx.media3.datasource.DataSpec {
+    internal fun resolveMediaRequest(requested: androidx.media3.datasource.DataSpec): androidx.media3.datasource.DataSpec {
+        val dataSpec = routeManifest(requested)
         val resolved = withSessionIdentifierHeader(
             CmcdMediaPlayerEntry.resolve(
                 dataSpec, cmcdCurrentEntries(), { isCmcdKeyConfigured(it) }, cmcdApplicationReporting, cmcdContentId, adaptationSetOfRequests.idOf(dataSpec.uri.toString()),
@@ -513,6 +540,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     override fun attach(url: String, contentType: String, mediaDeliverySessionId: String?) {
         requireSession(mediaDeliverySessionId)
+        attachedUrl = url
         // Reset listener state for new presentation
         playerListener.newPlaybackSession()
         transportConnections.clear()

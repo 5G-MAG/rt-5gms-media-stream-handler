@@ -113,9 +113,18 @@ class SessionController(
         exoPlayerAdapter.updateCmcdConfiguration(cmcdRequests.mapNotNull { it.scheme }, cmcdTermsByScheme(cmcdRequests), cmcdRequests)
     }
 
+    // the Media Player serves one media delivery session: the location of the manifest of another one is not for it
+    override fun handleManifestLocationUpdate(mediaDeliverySessionId: String?, manifestUrl: String, hostedManifestUrl: String?) {
+        val serving = mediaDeliverySessionIdentifier
+        if (mediaDeliverySessionId != null && serving != null && mediaDeliverySessionId != serving) return
+        exoPlayerAdapter.setManifestLocation(manifestUrl, hostedManifestUrl)
+    }
+
     @UnstableApi
     override fun handleTriggerPlayback(playbackRequest: PlaybackRequest) {
         mediaDeliverySessionIdentifier = playbackRequest.mediaDeliverySessionIdentifier
+        // a new playback starts with the manifest that its request names: the location of an earlier one is dropped
+        exoPlayerAdapter.setManifestLocation(null, null)
         // the controllers that report the location are registered by now: ask again, the answer of initialize() may have come before them
         requestCellInfoUpdates()
         // Fire PlaybackStartTriggerEvent for Playout Delay for Media Start-up metric (TS 26.247 clause 10.2.9)

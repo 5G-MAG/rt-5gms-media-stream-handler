@@ -61,6 +61,15 @@ interface IExoPlayerAdapter {
      */
     fun setHostRecords(records: List<com.fivegmag.a5gmscommonlibrary.session.HostRecord>?)
 
+    /**
+     * Where the manifest of the media delivery session is served now (UPDATE_MANIFEST_LOCATION of the Media Session Handler; TS 26.512 V19.3.0 clause 4.14:
+     * "If the 5GMSd service is currently available as an MBS User Service, the 5GMSd Client forwards the manifest request to the Media Server in the MBSTF
+     * Client ...; otherwise, it forwards the request to the 5GMSd AS"): [manifestUrl] is the Media Entry Point as the 5GMSd AS serves it and
+     * [hostedManifestUrl] the manifest on the Media Server in the MBSTF Client while the service is an MBS User Service (null otherwise). A request for either
+     * URL goes to the hosted one when there is one, to [manifestUrl] otherwise. null for [manifestUrl]: no routing (a new playback starts so).
+     */
+    fun setManifestLocation(manifestUrl: String?, hostedManifestUrl: String?)
+
     fun setDeliveryProtocols(protocols: List<String>?)
 
     /**

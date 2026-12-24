@@ -54,6 +54,8 @@ class IncomingMessageHandler() {
 
                 SessionHandlerMessageTypes.TRIGGER_STREAMING -> handleTriggerStreaming(msg)
 
+                SessionHandlerMessageTypes.UPDATE_MANIFEST_LOCATION -> handleUpdateManifestLocation(msg)
+
                 SessionHandlerMessageTypes.CMCD_LOCATION_UPDATE -> handleLocationUpdate(msg)
 
                 SessionHandlerMessageTypes.CMCD_CONFIGURATION_UPDATE -> handleCmcdConfigurationUpdate(msg)
@@ -179,6 +181,16 @@ class IncomingMessageHandler() {
         val located = msg.data.getBoolean(SessionHandlerBundleKeys.LOCATED)
         sessionController.handleCmcdLocationUpdate(configurationId, located)
         qoeMetricsReportingController.handleLocationUpdate(configurationId, located)
+    }
+
+    // the Media Session Handler tells where the manifest of the media delivery session is served now (clause 4.14 of TS 26.512)
+    private fun handleUpdateManifestLocation(msg: Message) {
+        val manifestUrl = msg.data.getString(SessionHandlerBundleKeys.MANIFEST_URL) ?: return
+        sessionController.handleManifestLocationUpdate(
+            msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER),
+            manifestUrl,
+            msg.data.getString(SessionHandlerBundleKeys.HOSTED_MANIFEST_URL)
+        )
     }
 
     private fun handleCmcdConfigurationUpdate(msg: Message) {
