@@ -25,6 +25,9 @@ class PlayoutDelayForMediaStartupTracker {
         const val TAG = "5GMS-PlayoutDelayForMediaStartupTracker"
     }
 
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     /** Elapsed real-time when the playback start was triggered */
     private var playbackStartTriggerTimeMs: Long? = null
 
@@ -70,6 +73,7 @@ class PlayoutDelayForMediaStartupTracker {
         if (playbackStartTriggerTimeMs != null && playoutDelayForMediaStartup == null) {
             playoutDelayForMediaStartup = event.realtimeMs - playbackStartTriggerTimeMs!!
             Log.d(TAG, "Playout delay for media start-up calculated: ${playoutDelayForMediaStartup}ms")
+            onRecorded()
         }
     }
 

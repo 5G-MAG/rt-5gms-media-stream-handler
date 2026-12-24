@@ -95,11 +95,34 @@ class QoeMetricsReporterExoplayer(
     // PlayList tracking per TS 26.247 clause 10.2.6
     private val playListTracker: PlayListTracker = PlayListTracker(exoPlayerAdapter)
 
+    // The notifications of the Media Player about the metrics (TS 26.512 V19.3.0 table 13.2.5-1: METRIC_ADDED, METRIC_CHANGED, METRIC_UPDATED and
+    // METRICS_CHANGED); the trackers tell when they record a value, a change of the configuration is told by setLastQoeMetricsRequest
+    private val metricsNotifier = MetricsNotifier { event, metric -> exoPlayerAdapter.notifyMetricEvent(event, metric) }
+
+    init {
+        bufferLevelTracker.onRecorded = { recorded(Metrics.BUFFER_LEVEL) }
+        representationSwitchTracker.onRecorded = { recorded(Metrics.REP_SWITCH_LIST) }
+        mpdInformationTracker.onRecorded = { recorded(Metrics.MPD_INFORMATION) }
+        initialPlayoutDelayTracker.onRecorded = { recorded(Metrics.INITIAL_PLAYOUT_DELAY) }
+        playoutDelayForMediaStartupTracker.onRecorded = { recorded(Metrics.PLAYOUT_DELAY_FOR_MEDIA_STARTUP) }
+        deviceInformationTracker.onRecorded = { recorded(Metrics.DEVICE_INFORMATION) }
+        vrDeviceInformationTracker.onRecorded = { recorded(VrMetrics.VR_DEVICE_INFORMATION) }
+        throughputTracker.onRecorded = { recorded(Metrics.AVG_THROUGHPUT) }
+        playListTracker.onRecorded = { recorded(Metrics.PLAY_LIST) }
+    }
+
 
     companion object {
         const val TAG = "5GMS-QoeMetricsReporterExoplayer"
         const val SCHEME = MetricReportingSchemes.THREE_GPP_DASH_METRIC_REPORTING
         const val VR_SCHEME = MetricReportingSchemes.THREE_GPP_VR_METRIC_REPORTING
+
+        // the metrics that the trackers collect (CompQualLatency and RenderedViewports of the VR scheme have no source, see getVrMetric)
+        private val COLLECTED_METRICS = listOf(
+            Metrics.BUFFER_LEVEL, Metrics.REP_SWITCH_LIST, Metrics.MPD_INFORMATION, Metrics.INITIAL_PLAYOUT_DELAY,
+            Metrics.PLAYOUT_DELAY_FOR_MEDIA_STARTUP, Metrics.DEVICE_INFORMATION, Metrics.AVG_THROUGHPUT, Metrics.PLAY_LIST,
+            VrMetrics.VR_DEVICE_INFORMATION
+        )
 
         /**
          * Whether the configuration asks for virtual reality metrics: its scheme is the one of the VR metrics, or the metrics of TS 26.118 clause 9.3
@@ -111,7 +134,37 @@ class QoeMetricsReporterExoplayer(
     }
 
     override fun setLastQoeMetricsRequest(lastQoeMetricsRequest: QoeMetricsRequest) {
+        val previous = this.lastQoeMetricsRequest
         this.lastQoeMetricsRequest = lastQoeMetricsRequest
+        if (previous == null) return
+        val updated = COLLECTED_METRICS.filter { configurationOf(it, previous) != configurationOf(it, lastQoeMetricsRequest) }
+        if (updated.isEmpty()) return
+        // the sampling period and the thresholds of the new configuration are the ones that apply from now on
+        if (collecting) {
+            bufferLevelTracker.configure(lastQoeMetricsRequest)
+            startThresholdSampling(lastQoeMetricsRequest, exoPlayerAdapter.eventBus)
+        }
+        metricsNotifier.configurationUpdated(updated.map { it.substringAfter('#') })
+    }
+
+    // A tracker recorded a value of a metric: the Media Player has the metrics that the configuration selects (table 13.2.4-3, metrics), no others
+    private fun recorded(metric: String) {
+        val request = lastQoeMetricsRequest ?: return
+        if (shouldReportMetric(metric, request)) metricsNotifier.recorded(metric.substringAfter('#'))
+    }
+
+    // What table 13.2.4-3 gives for one metric: whether the configuration selects it, the sampling period and the crossing thresholds
+    private data class MetricConfiguration(val selected: Boolean, val samplingPeriod: Long?, val positive: List<Float>, val negative: List<Float>)
+
+    private fun configurationOf(metric: String, request: QoeMetricsRequest): MetricConfiguration {
+        val selected = shouldReportMetric(metric, request)
+        val name = ThresholdMonitor.metricName(metric)
+        fun thresholds(map: Map<String, List<Float>>?): List<Float> =
+            map?.entries?.filter { ThresholdMonitor.metricName(it.key) == name }?.flatMap { it.value }.orEmpty()
+        return MetricConfiguration(
+            selected, if (selected) request.samplingPeriod else null,
+            thresholds(request.positiveCrossingThresholds), thresholds(request.negativeCrossingThresholds)
+        )
     }
 
 
@@ -404,6 +457,7 @@ class QoeMetricsReporterExoplayer(
         resetState()
         stopCollecting()
         lastQoeMetricsRequest = null
+        metricsNotifier.reset()
     }
 
     @SuppressLint("Range")

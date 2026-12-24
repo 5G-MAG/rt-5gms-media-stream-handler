@@ -25,6 +25,9 @@ class ThroughputTracker(
     /** The event bus of the Media Stream Handler instance that owns the player (set by the reporter before use) */
     var eventBus: org.greenrobot.eventbus.EventBus = org.greenrobot.eventbus.EventBus.getDefault()
 
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     // Average throughput list for reporting
     private val avgThroughputList: ArrayList<AvgThroughput> = ArrayList()
 
@@ -165,6 +168,7 @@ class ThroughputTracker(
         val entry = createAvgThroughputEntry()
         if (entry != null) {
             avgThroughputList.add(entry)
+            onRecorded()
         }
     }
 

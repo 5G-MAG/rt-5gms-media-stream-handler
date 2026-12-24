@@ -16,6 +16,7 @@ object MediaPlayerNotificationPayloads {
         payload[Keys.MEDIA_TYPE] = notification.mediaType
         payload[Keys.TIME_BEFORE_PLAYBACK_MS] = notification.timeBeforePlaybackMs
         payload[Keys.UNMET_PARAMETERS] = notification.unmetParameters
+        payload[Keys.METRIC_IDENTIFIER] = notification.metricIdentifier
         notification.transportConnectionStatus?.let {
             payload[Keys.COMPONENT_IDS] = it.componentIds
             payload[Keys.TRANSPORT_PROTOCOL] = it.transportProtocol

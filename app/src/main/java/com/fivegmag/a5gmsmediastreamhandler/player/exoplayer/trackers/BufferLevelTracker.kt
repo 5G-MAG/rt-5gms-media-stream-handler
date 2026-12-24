@@ -16,6 +16,9 @@ class BufferLevelTracker(
     private val handler = Handler(Looper.getMainLooper())
     private var samplingRunnable: Runnable? = null
 
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     fun initialize() {
         // No EventBus registration needed as this tracker is strictly periodic 
         // per TS 26.247 / ISO/IEC 23009-1 (BufferLevel(n))
@@ -44,6 +47,7 @@ class BufferLevelTracker(
         val time: String = utils.getCurrentXsDateTime()
         val entry = BufferLevelEntry(time, level)
         bufferLevel.entries.add(entry)
+        onRecorded()
     }
 
     fun addCurrentEntry() {

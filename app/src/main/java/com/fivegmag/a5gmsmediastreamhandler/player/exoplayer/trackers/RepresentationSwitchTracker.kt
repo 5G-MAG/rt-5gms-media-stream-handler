@@ -19,6 +19,9 @@ class RepresentationSwitchTracker(
     /** The event bus of the Media Stream Handler instance that owns the player (set by the reporter before use) */
     var eventBus: org.greenrobot.eventbus.EventBus = org.greenrobot.eventbus.EventBus.getDefault()
 
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     private val representationSwitchList: RepresentationSwitchList = RepresentationSwitchList(ArrayList())
     private val currentRepresentationIds = mutableMapOf<Int, String>()
     private val pendingSwitches = mutableMapOf<Int, MutableMap<String, RepresentationSwitch>>()
@@ -62,6 +65,7 @@ class RepresentationSwitchTracker(
             val pendingSwitch = trackPendingSwitches.remove(formatId)
             if (pendingSwitch != null) {
                 representationSwitchList.entries.add(pendingSwitch)
+                onRecorded()
             } else {
                 val t: String = utils.getCurrentXsDateTime()
                 val startTimeMs = downstreamFormatChangedEvent.mediaLoadData.mediaStartTimeMs
@@ -72,6 +76,7 @@ class RepresentationSwitchTracker(
                     utils.millisecondsToISO8601(if (currentPosition < 0) 0L else currentPosition)
                 }
                 representationSwitchList.entries.add(RepresentationSwitch(t, mt, formatId))
+                onRecorded()
             }
             currentRepresentationIds[trackType] = formatId
             trackPendingSwitches.clear()

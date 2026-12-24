@@ -25,6 +25,9 @@ class DeviceInformationTracker(
     /** The event bus of the Media Stream Handler instance that owns the player (set by the reporter before use) */
     var eventBus: org.greenrobot.eventbus.EventBus = org.greenrobot.eventbus.EventBus.getDefault()
 
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     private val deviceInformation: DeviceInformation = DeviceInformation(ArrayList())
 
     companion object {
@@ -58,6 +61,7 @@ class DeviceInformationTracker(
         Log.d(TAG, "Video size changed - logging device information entry")
         val deviceInfoEntry = createDeviceInformationEntry()
         deviceInformation.entries.add(deviceInfoEntry)
+        onRecorded()
     }
 
     /**
@@ -96,6 +100,7 @@ class DeviceInformationTracker(
     fun addCurrentEntry() {
         val deviceInfoEntry = createDeviceInformationEntry()
         deviceInformation.entries.add(deviceInfoEntry)
+        onRecorded()
     }
 
     /**
@@ -110,6 +115,7 @@ class DeviceInformationTracker(
      */
     fun reset() {
         deviceInformation.entries.clear()
-        addCurrentEntry()
+        // the entry that starts the next interval is the state as it is, not a change of the metric
+        deviceInformation.entries.add(createDeviceInformationEntry())
     }
 }

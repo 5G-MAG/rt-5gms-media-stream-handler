@@ -134,6 +134,12 @@ interface IExoPlayerAdapter {
     fun addNotificationListener(listener: MediaPlayerNotificationListener)
     fun removeNotificationListener(listener: MediaPlayerNotificationListener)
 
+    /**
+     * A notification about the metrics of the Media Player (METRIC_ADDED, METRIC_CHANGED, METRIC_UPDATED, METRICS_CHANGED of clause 13.2.5) from the
+     * metrics collection; the metric identifier is the one of METRIC_CHANGED and METRIC_UPDATED. The adapter adds the media delivery session identifier.
+     */
+    fun notifyMetricEvent(event: String, metricIdentifier: String?) {}
+
     // Device information for QoE metrics
     fun getVideoWidth(): Int
     fun getVideoHeight(): Int

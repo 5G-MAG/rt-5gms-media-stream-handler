@@ -23,6 +23,9 @@ class InitialPlayoutDelayTracker {
         const val TAG = "5GMS-InitialPlayoutDelayTracker"
     }
 
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     /** Elapsed real-time when the first media segment fetch started */
     private var firstMediaSegmentRequestTimeMs: Long? = null
 
@@ -68,6 +71,7 @@ class InitialPlayoutDelayTracker {
         if (firstMediaSegmentRequestTimeMs != null && initialPlayoutDelay == null) {
             initialPlayoutDelay = event.realtimeMs - firstMediaSegmentRequestTimeMs!!
             Log.d(TAG, "Initial playout delay calculated: ${initialPlayoutDelay}ms")
+            onRecorded()
         }
     }
 

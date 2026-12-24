@@ -602,6 +602,10 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         notificationListeners.remove(listener)
     }
 
+    override fun notifyMetricEvent(event: String, metricIdentifier: String?) {
+        notifier?.notify(event, metricIdentifier = metricIdentifier)
+    }
+
     override fun getMediaPlayerState(): String = mediaPlayerState
 
     override fun stop() {

@@ -21,7 +21,9 @@ data class MediaPlayerNotification(
     /** AST_IN_FUTURE: the time before playback will start, in milliseconds */
     val timeBeforePlaybackMs: Long? = null,
     /** SERVICE_DESCRIPTION_VIOLATED: the parameters of the service description that are not met */
-    val unmetParameters: List<String>? = null
+    val unmetParameters: List<String>? = null,
+    /** METRIC_CHANGED and METRIC_UPDATED: the metric identifier, the unqualified term identifier of the metric (BufferLevel, AvgThroughput) */
+    val metricIdentifier: String? = null
 )
 
 fun interface MediaPlayerNotificationListener {
@@ -60,9 +62,15 @@ class MediaPlayerNotifier(
         event: String,
         errorReason: String? = null,
         transportConnectionStatus: TransportConnectionStatus? = null,
-        serviceOperationPointReference: String? = null
+        serviceOperationPointReference: String? = null,
+        metricIdentifier: String? = null
     ) {
-        emit(MediaPlayerNotification(event, mediaDeliverySessionId(), errorReason, transportConnectionStatus, serviceOperationPointReference))
+        emit(
+            MediaPlayerNotification(
+                event, mediaDeliverySessionId(), errorReason, transportConnectionStatus, serviceOperationPointReference,
+                metricIdentifier = metricIdentifier
+            )
+        )
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {

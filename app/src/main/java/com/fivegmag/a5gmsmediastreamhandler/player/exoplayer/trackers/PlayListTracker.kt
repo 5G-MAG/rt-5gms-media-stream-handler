@@ -34,7 +34,10 @@ class PlayListTracker(
     var eventBus: org.greenrobot.eventbus.EventBus = org.greenrobot.eventbus.EventBus.getDefault()
 
     private val utils: Utils = Utils()
-    
+
+    /** Called when the tracker records a new value of its metric (the notifications about the metrics, TS 26.512 table 13.2.5-1) */
+    var onRecorded: () -> Unit = {}
+
     // PlayList tracking state
     private val playList: PlayList = PlayList(ArrayList())
     private var currentPlayListEntry: PlayListEntry? = null
@@ -337,6 +340,7 @@ class PlayListTracker(
         )
         
         currentPlayListEntry!!.traceEntries.add(traceEntry)
+        onRecorded()
         Log.d(TAG, "Finalized trace entry for repId=${trackState.representationId}: duration=${duration}ms, stopReason=$stopReason")
         
         // Reset trace entry tracking
