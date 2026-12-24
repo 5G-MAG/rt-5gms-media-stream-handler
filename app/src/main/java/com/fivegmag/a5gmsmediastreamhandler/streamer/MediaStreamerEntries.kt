@@ -5,13 +5,26 @@ import com.fivegmag.a5gmscommonlibrary.models.EntryPoint
 /**
  * What the Media Streamer can do at reference point M4u, by which it chooses a Media Streamer Entry: the contribution protocols (term identifiers, for an
  * entry that has a protocol), the content types of the documents that it can use (for an entry that has a contentType) and the conformance profiles that it
- * supports. Empty profiles support all of them, as the supportedProfiles of the Media Session Handler do. Nothing is handled by default.
+ * supports. Empty profiles support all of them, as the supportedProfiles of the Media Session Handler do. Nothing is handled unless it is listed; see [DEFAULT].
  */
 data class StreamerCapabilities(
     val protocols: Set<String> = emptySet(),
     val contentTypes: Set<String> = emptySet(),
     val profiles: Set<String> = emptySet()
-)
+) {
+    companion object {
+        /**
+         * What the Media Streamer handles as it is: the one contribution protocol that TS 26.512 V19.3.0 lists for reference point M4u (table
+         * 10.4.1-1, the term identifier of the DASH-IF push-based content ingest protocol), any profile.
+         */
+        val DEFAULT = StreamerCapabilities(protocols = setOf(ContributionProtocols.DASH_IF_INGEST_INTERFACE_1))
+    }
+}
+
+/** The term identifiers of the contribution protocols at reference point M4u (TS 26.512 V19.3.0 table 10.4.1-1) */
+object ContributionProtocols {
+    const val DASH_IF_INGEST_INTERFACE_1 = "http://dashif.org/ingest/v1.2/interface-1"
+}
 
 /**
  * The choice of the Media Streamer Entry (TS 26.512 V19.3.0 clause 4.7.2.1: "Based on the MIME media type or protocol, as well as the conformance profiles

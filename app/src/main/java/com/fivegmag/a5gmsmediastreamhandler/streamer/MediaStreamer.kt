@@ -3,6 +3,7 @@ package com.fivegmag.a5gmsmediastreamhandler.streamer
 import androidx.media3.common.util.UnstableApi
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerNotificationEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.UserAgentTokens
+import com.fivegmag.a5gmscommonlibrary.models.EntryPoint
 import com.fivegmag.a5gmscommonlibrary.session.StreamingRequest
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaPlayerNotification
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaPlayerNotificationListener
@@ -11,8 +12,11 @@ import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.TransportConnection
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.TransportConnections
 import okhttp3.Call
 import okhttp3.ConnectionPool
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
@@ -29,7 +33,10 @@ enum class MediaStreamerState {
     /** The 5GMSu AS gave the Media Streamer Entry: the uplink media streaming session is established at reference point M4u */
     ESTABLISHED,
 
-    /** The session could not be established; the notification STREAMING_ERROR told why */
+    /** The Media Upstream Client is streaming the objects of the media source to the 5GMSu AS */
+    STREAMING,
+
+    /** The session could not be established, or the streaming failed; the notification STREAMING_ERROR told why */
     ERRORED
 }
 
@@ -42,6 +49,12 @@ enum class MediaStreamerState {
 object MediaStreamerNotificationEvents {
     const val TRANSPORT_CONNECTION_STATUS_CHANGED = MediaPlayerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED
     const val STREAMING_ERROR = "STREAMING_ERROR"
+
+    /** The Media Upstream Client began to stream the media source */
+    const val STREAMING_STARTED = "STREAMING_STARTED"
+
+    /** The media source was stopped at the end of the session */
+    const val STREAMING_STOPPED = "STREAMING_STOPPED"
 }
 
 /**
@@ -81,7 +94,7 @@ class MediaStreamerEntryResource(val url: String, val contentType: String?, val 
 class MediaStreamer(
     client: OkHttpClient = OkHttpClient(),
     /** What the Media Streamer can use at reference point M4u: it chooses the Media Streamer Entry by it */
-    @Volatile var capabilities: StreamerCapabilities = StreamerCapabilities(),
+    @Volatile var capabilities: StreamerCapabilities = StreamerCapabilities.DEFAULT,
     private val executor: Executor = Executors.newSingleThreadExecutor { Thread(it, "5gms-media-streamer").also { thread -> thread.isDaemon = true } },
     /** The vendor-specific comment of the User-Agent (clause 6.2.3.2.1: "may additionally supply a comment element"); null: none */
     userAgentComment: String? = null
@@ -105,6 +118,13 @@ class MediaStreamer(
 
     // the content delivery protocols that the 3GPP Service URL suggested for this session (clause 5.9.2)
     @Volatile private var deliveryProtocols: List<String>? = null
+
+    // the Media Streamer Entry that the Media Streamer selected for the session
+    @Volatile private var selectedEntry: EntryPoint? = null
+
+    // the media source that the application gave and that is not yet started, and the one that is streaming
+    private var pendingSource: MediaSource? = null
+    private var activeSource: MediaSource? = null
 
     private val connections = TransportConnections { status -> notify(MediaStreamerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = status) }
 
@@ -136,15 +156,21 @@ class MediaStreamer(
      * Media Streamer still serves is replaced.
      */
     fun handleStreamingRequest(request: StreamingRequest) {
+        val replaced: MediaSource?
         val mine = synchronized(this) {
             generation += 1
+            replaced = activeSource
+            activeSource = null
             connections.clear()
             entryResource = null
+            selectedEntry = null
             mediaDeliverySessionIdentifier = request.mediaDeliverySessionIdentifier
             deliveryProtocols = request.deliveryProtocols?.toList()
             generation
         }
+        replaced?.stop()
         val entry = MediaStreamerEntries.select(request.entryPoints, capabilities)
+        selectedEntry = entry
         if (entry == null) {
             fail(mine, MediaStreamerErrorReasons.ERROR_UNSUPPORTED_MEDIA_STREAMER_ENTRY)
             return
@@ -177,6 +203,7 @@ class MediaStreamer(
                             state = MediaStreamerState.ESTABLISHED
                         }
                         connections.requestStarted(response.request.url.toString(), null)
+                        beginStreaming()
                     }
                     404, 410 -> fail(mine, MediaStreamerErrorReasons.ERROR_MEDIA_STREAMER_ENTRY_NOT_FOUND)
                     else -> fail(mine, MediaStreamerErrorReasons.ERROR_M4U_TRANSFER)
@@ -185,6 +212,73 @@ class MediaStreamer(
         } catch (e: IOException) {
             fail(mine, MediaStreamerErrorReasons.ERROR_M4U_TRANSFER)
         }
+    }
+
+    /**
+     * The application gives the media source (the Media Capturing and Media Encoder(s)) whose objects the Media Upstream Client pushes to the 5GMSu AS:
+     * "Upon successful session establishment, the Media Session Handler triggers the Media Streamer to begin uplink media streaming" (TS 26.512 V19.3.0
+     * clause 5.1), so the source is started when the session is established, or at once if it is. The media objects are sent by HTTP POST, one request
+     * for each, in the order the source gives them, to the URL of the Media Streamer Entry with the name of the object added, with the media type of
+     * the object (implementation choice for the DASH-IF push-based contribution protocol of clause 10.4.2, the specification of which is not
+     * among the pinned ones: nothing beyond the POST of the objects below the entry is implemented, so conformance to it is not claimed).
+     * Only a Media Streamer Entry that names that protocol is streamed to; for another the notification STREAMING_ERROR tells it, and the source
+     * is not started. A stop of the session stops the source.
+     */
+    fun startStreaming(source: MediaSource) {
+        synchronized(this) { pendingSource = source }
+        beginStreaming()
+    }
+
+    private fun beginStreaming() {
+        var unsupported = false
+        val begun: Pair<MediaSource, Int>? = synchronized(this) {
+            val pending = pendingSource
+            when {
+                pending == null || state != MediaStreamerState.ESTABLISHED -> null
+                selectedEntry?.protocol != ContributionProtocols.DASH_IF_INGEST_INTERFACE_1 -> {
+                    pendingSource = null
+                    state = MediaStreamerState.ERRORED
+                    unsupported = true
+                    null
+                }
+                else -> {
+                    pendingSource = null
+                    activeSource = pending
+                    state = MediaStreamerState.STREAMING
+                    pending to generation
+                }
+            }
+        }
+        if (unsupported) notify(MediaStreamerNotificationEvents.STREAMING_ERROR, MediaStreamerErrorReasons.ERROR_UNSUPPORTED_MEDIA_STREAMER_ENTRY)
+        if (begun == null) return
+        notify(MediaStreamerNotificationEvents.STREAMING_STARTED)
+        begun.first.start { media -> executor.execute { post(begun.second, media) } }
+    }
+
+    private fun post(mine: Int, media: MediaObject) {
+        val entry = selectedEntry ?: return
+        if (mine != generation || state != MediaStreamerState.STREAMING) return
+        try {
+            val url = entry.locator.toHttpUrl().newBuilder().addPathSegments(media.name).build()
+            val request = Request.Builder().url(url).post(media.data.toRequestBody(media.contentType.toMediaTypeOrNull())).build()
+            val call = http.newCall(request)
+            inFlight = call
+            call.execute().use { response ->
+                if (mine == generation && !response.isSuccessful) failStreaming(mine)
+            }
+        } catch (e: IOException) {
+            failStreaming(mine)
+        }
+    }
+
+    private fun failStreaming(mine: Int) {
+        val source = synchronized(this) {
+            if (mine != generation || state != MediaStreamerState.STREAMING) return
+            state = MediaStreamerState.ERRORED
+            activeSource.also { activeSource = null }
+        }
+        source?.stop()
+        notify(MediaStreamerNotificationEvents.STREAMING_ERROR, MediaStreamerErrorReasons.ERROR_M4U_TRANSFER)
     }
 
     private fun fail(mine: Int, reason: String) {
@@ -205,17 +299,26 @@ class MediaStreamer(
     fun stop(mediaDeliverySessionIdentifier: String? = null) {
         val ended: String
         val released: List<TransportConnectionStatus>
+        val source: MediaSource?
         synchronized(this) {
             ended = this.mediaDeliverySessionIdentifier ?: return
             if (mediaDeliverySessionIdentifier != null && mediaDeliverySessionIdentifier != ended) return
             generation += 1
             inFlight?.cancel()
             inFlight = null
+            source = activeSource
+            activeSource = null
+            pendingSource = null
+            selectedEntry = null
             released = connections.statuses()
             connections.clear()
             entryResource = null
             state = MediaStreamerState.IDLE
             this.mediaDeliverySessionIdentifier = null
+        }
+        if (source != null) {
+            source.stop()
+            notify(MediaStreamerNotificationEvents.STREAMING_STOPPED, sessionId = ended)
         }
         transport.connectionPool.evictAll()
         released.forEach { notify(MediaStreamerNotificationEvents.TRANSPORT_CONNECTION_STATUS_CHANGED, transportConnectionStatus = it.copy(numberOfActivePaths = 0), sessionId = ended) }
