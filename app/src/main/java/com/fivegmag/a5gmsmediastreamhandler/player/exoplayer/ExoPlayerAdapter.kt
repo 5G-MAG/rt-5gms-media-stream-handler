@@ -75,6 +75,10 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     // SERVICE_DESCRIPTION_VIOLATED: the operative Service Operation Point is compared with what the player does
     private var serviceDescriptionMonitor: ServiceDescriptionMonitor? = null
 
+    // mediaSettings[] of the settings API: the Adaptation Sets that the application selected
+    private var mediaSettingsSelector: MediaSettingsSelector? = null
+    @Volatile private var mediaSettings: List<MediaSettingSelection> = emptyList()
+
     // the download and store function (clause 13.2.3.7A); the executors are those of the downloads of this instance
     private var downloads: MediaDownloads? = null
     private var downloadWorker: java.util.concurrent.ExecutorService? = null
@@ -257,6 +261,11 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         serviceDescriptions = descriptions
     }
 
+    override fun setMediaSettings(settings: List<MediaSettingSelection>) {
+        mediaSettings = settings
+        mediaSettingsSelector?.let { selector -> onPlayerThread { selector.select(settings) } }
+    }
+
     override fun setServiceDescriptionId(id: Long?) {
         serviceDescriptionId = id
         serviceOperationPoints.serviceDescriptionSelected(id)
@@ -380,6 +389,10 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             playerInstance, { serviceOperationPoints.points().getOrNull(serviceOperationPoints.operative()) }, { cmcdSessionId }, handler
         ) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
+        mediaSettingsSelector = MediaSettingsSelector(playerInstance).also {
+            playerInstance.addListener(it)
+            if (mediaSettings.isNotEmpty()) it.select(mediaSettings)
+        }
         playerInstance.addListener(serviceDescriptionEventListener())
         playerInstance.addAnalyticsListener(transportConnections)
         bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()

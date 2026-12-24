@@ -300,6 +300,12 @@ class MediaSessionHandlerAdapter() {
     fun setServiceDescriptions(descriptions: List<com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.ServiceDescriptionSettings>) =
         exoPlayerAdapter.setServiceDescriptions(descriptions)
 
+    /**
+     * mediaSettings[] of the Media Player configuration (clause 13.2.4): the Adaptation Set that is selected for each media type (video, audio, subtitle),
+     * one of the availableMediaOptions of the status information. Takes effect as soon as the Adaptation Set is available.
+     */
+    fun setMediaSettings(settings: List<com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaSettingSelection>) = exoPlayerAdapter.setMediaSettings(settings)
+
     /** serviceDescriptionId of the Media Player configuration (clause 13.2.4): selects the service description that applies. Takes effect for the next playback. */
     fun setServiceDescriptionId(id: Long?) = exoPlayerAdapter.setServiceDescriptionId(id)
 

@@ -43,6 +43,9 @@ interface IExoPlayerAdapter {
     /** serviceDescriptions[] of the settings API (clause 13.2.4): they define or modify service descriptions for the next playback */
     fun setServiceDescriptions(descriptions: List<ServiceDescriptionSettings>)
 
+    /** mediaSettings[] of the settings API (clause 13.2.4): the Adaptation Set that is selected for each media type, from the available media options */
+    fun setMediaSettings(settings: List<MediaSettingSelection>)
+
     /** serviceDescriptionId of the settings API (clause 13.2.4): the service description that applies to the next playback; null: none selected */
     fun setServiceDescriptionId(id: Long?)
 
