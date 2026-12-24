@@ -126,6 +126,8 @@ class SessionController(
         // is a setting of this playback, so a later playback without one does not keep it
         // the content delivery protocols are a setting of this playback too
         playbackDeliveryProtocols = playbackRequest.deliveryProtocols?.toList()
+        // the record for the host name of the Media Entry Point (clause 8.1 of TS 26.501, step 24) is a setting of this playback too
+        exoPlayerAdapter.setHostRecords(playbackRequest.hostRecords?.toList())
         exoPlayerAdapter.setDeliveryProtocols(playbackDeliveryProtocols ?: applicationDeliveryProtocols)
         exoPlayerAdapter.configureCmcdMediaPlayerEntry(playbackRequest.clientDataReporting.orEmpty(), playbackRequest.clientDataReportingMode, playbackRequest.mediaPlayerEntryContext)
         // CMCD is reported only for the classes that the provisioned metrics schemes name

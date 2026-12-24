@@ -2,6 +2,7 @@ package com.fivegmag.a5gmsmediastreamhandler
 
 import com.fivegmag.a5gmscommonlibrary.consumptionReporting.ConsumptionRequest
 import com.fivegmag.a5gmscommonlibrary.helpers.DeliveryProtocols
+import com.fivegmag.a5gmscommonlibrary.session.HostRecord
 import com.fivegmag.a5gmscommonlibrary.session.PlaybackRequest
 import com.fivegmag.a5gmsmediastreamhandler.controller.SessionController
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.IExoPlayerAdapter
@@ -64,5 +65,18 @@ class DeliveryProtocolsWiringTest {
         controller.setApplicationDeliveryProtocols(listOf(DeliveryProtocols.HTTP_2))
         trigger(listOf(DeliveryProtocols.HTTP_1_1))
         verify(exactly = 1) { adapter.setDeliveryProtocols(listOf(DeliveryProtocols.HTTP_1_1)) }
+    }
+
+    // ProjectTrackers issue 149, case c984117586d2: the record of the Media Session Handler for the host name of the Media Entry Point reaches the Media Player,
+    // for this playback only
+    @Test
+    fun case_c984117586d2_theRecordsOfThePlaybackRequestReachTheMediaPlayerForThatPlaybackOnly() {
+        val records = arrayListOf(HostRecord("media.example", arrayListOf("192.0.2.10")))
+        controller.handleTriggerPlayback(PlaybackRequest(ArrayList(), ConsumptionRequest(), ArrayList(), "s", hostRecords = records))
+        controller.handleTriggerPlayback(PlaybackRequest(ArrayList(), ConsumptionRequest(), ArrayList(), "s"))
+        verifyOrder {
+            adapter.setHostRecords(records)
+            adapter.setHostRecords(null)
+        }
     }
 }

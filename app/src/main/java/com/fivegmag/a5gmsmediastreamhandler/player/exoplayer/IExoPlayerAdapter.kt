@@ -59,6 +59,8 @@ interface IExoPlayerAdapter {
      * Service URL give the same), in decreasing order of preference. The Media Player uses the most preferred one that it supports (clause 4.9.1A);
      * the requests that are made from now on offer its protocols. null or an empty list: no preference.
      */
+    fun setHostRecords(records: List<com.fivegmag.a5gmscommonlibrary.session.HostRecord>?)
+
     fun setDeliveryProtocols(protocols: List<String>?)
 
     /**

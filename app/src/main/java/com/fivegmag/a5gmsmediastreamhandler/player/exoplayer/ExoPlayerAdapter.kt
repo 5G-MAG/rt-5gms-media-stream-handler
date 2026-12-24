@@ -279,6 +279,17 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         deliveryProtocols = protocols
     }
 
+    // the records of the Media Session Handler that resolve a host name to the selected EAS instance (see RecordedDns); read when a connection is made
+    @Volatile private var hostRecords: List<com.fivegmag.a5gmscommonlibrary.session.HostRecord>? = null
+    private var httpClient: OkHttpClient? = null
+
+    /** The connections that were made by the resolution of another playback are not reused: the host name may now resolve elsewhere */
+    override fun setHostRecords(records: List<com.fivegmag.a5gmscommonlibrary.session.HostRecord>?) {
+        if (records == hostRecords) return
+        hostRecords = records
+        httpClient?.connectionPool?.evictAll()
+    }
+
     override fun setServiceDescriptionId(id: Long?) {
         serviceDescriptionId = id
         serviceOperationPoints.serviceDescriptionSelected(id)
@@ -322,10 +333,12 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // the HTTP stack is OkHttp, whose protocols the Media Player chooses by the content delivery protocols that it was asked for (ContentDelivery);
         // the time-outs are those of the default data source (8 seconds), redirects between http and https are followed as before
         val httpClient = OkHttpClient.Builder()
+            .dns(RecordedDns(records = { hostRecords }))
             .connectTimeout(DefaultHttpDataSource.DEFAULT_CONNECT_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(DefaultHttpDataSource.DEFAULT_READ_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
             .followSslRedirects(true)
             .build()
+        this.httpClient = httpClient
         val httpDataSourceFactory: HttpDataSource.Factory = OkHttpDataSource.Factory(ProtocolSelectingCallFactory(httpClient) { deliveryProtocols })
             .setUserAgent(modifiedUserAgent)
 
