@@ -14,7 +14,12 @@ interface IExoPlayerAdapter {
         context: Context
     )
 
-    fun attach(url: String, contentType: String = "")
+    /**
+     * The methods after initialize() cite the media delivery session identifier as an input parameter (TS 26.512 V19.3.0 clause 13.2.3.2): a Media Player
+     * instance serves one media delivery session, and a method that cites another identifier is refused with an IllegalArgumentException and changes
+     * nothing. Omitting the identifier (null) means the session of the instance.
+     */
+    fun attach(url: String, contentType: String = "", mediaDeliverySessionId: String? = null)
 
     /**
      * CMCD (TS 26.512 V19.3.0 clause 10.5.1): only the classes of the CMCD metrics schemes in the client metrics reporting
@@ -80,10 +85,10 @@ interface IExoPlayerAdapter {
     fun hasActiveMediaItem() : Boolean
     fun getCurrentManifestUri(): String
     fun getCurrentManifestUrl(): String
-    fun preload()
-    fun play()
-    fun pause()
-    fun seek(time: Long)
+    fun preload(mediaDeliverySessionId: String? = null)
+    fun play(mediaDeliverySessionId: String? = null)
+    fun pause(mediaDeliverySessionId: String? = null)
+    fun seek(time: Long, mediaDeliverySessionId: String? = null)
 
     /**
      * downloadAndStore() of the Media Player API (TS 26.512 V19.3.0 clause 13.2.3.7A): downloads the media of the Media Entry Point [url] (an MPD),
@@ -100,11 +105,12 @@ interface IExoPlayerAdapter {
         serviceComponents: List<String> = emptyList(),
         background: Boolean = false,
         deadline: java.time.Instant? = null,
-        expiry: java.time.Instant? = null
+        expiry: java.time.Instant? = null,
+        mediaDeliverySessionId: String? = null
     ): String
     fun stop()
-    fun reset()
-    fun destroy()
+    fun reset(mediaDeliverySessionId: String? = null)
+    fun destroy(mediaDeliverySessionId: String? = null)
     fun getPlayerInstance(): ExoPlayer
     fun getPlaybackState(): Int
     fun getCurrentPosition(): Long

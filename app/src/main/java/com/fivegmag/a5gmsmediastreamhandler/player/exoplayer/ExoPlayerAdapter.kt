@@ -406,6 +406,13 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         transferListenerRef = playerListener
     }
 
+    // clause 13.2.3.2: the methods cite the media delivery session identifier; this instance serves the one that it was given (the CMCD sid)
+    private fun requireSession(mediaDeliverySessionId: String?) {
+        require(mediaDeliverySessionId == null || mediaDeliverySessionId == cmcdSessionId) {
+            "the media delivery session $mediaDeliverySessionId is not the one of this Media Player"
+        }
+    }
+
     // a media request as it goes to M4d: restricted by the Media Player Entry, citing the session (clause 10.1A); CMCD_DATA_GENERATED when it carries CMCD data
     internal fun resolveMediaRequest(dataSpec: androidx.media3.datasource.DataSpec): androidx.media3.datasource.DataSpec {
         val resolved = withSessionIdentifierHeader(
@@ -471,7 +478,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         }
     }
 
-    override fun attach(url: String, contentType: String) {
+    override fun attach(url: String, contentType: String, mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         // Reset listener state for new presentation
         playerListener.newPlaybackSession()
         transportConnections.clear()
@@ -519,17 +527,20 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         return playerInstance.currentMediaItem?.localConfiguration?.uri.toString()
     }
 
-    override fun preload() {
+    override fun preload(mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         playerInstance.prepare()
         mediaPlayerState = MediaPlayerStates.PRELOADED
     }
 
-    override fun play() {
+    override fun play(mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         playerInstance.play()
         mediaPlayerState = MediaPlayerStates.PLAYING
     }
 
-    override fun pause() {
+    override fun pause(mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         playerInstance.pause()
         mediaPlayerState = MediaPlayerStates.PAUSED
     }
@@ -541,7 +552,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
      * (table 13.2.5-2; the text of the method calls the error ERROR_MEDIA_TIME_NOT_ACCESSIBLE and refers to clause 13.2.5) and nothing else is done;
      * otherwise the earliest media time is the mediaTime and playback goes on from there
      */
-    override fun seek(time: Long) {
+    override fun seek(time: Long, mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         if (!isMediaTimeAccessible(time)) {
             notifier?.notify(MediaPlayerNotificationEvents.PLAYBACK_ERROR, MediaPlayerErrorReasons.ERROR_INACCESSIBLE_MEDIA_TIME)
             return
@@ -562,7 +574,10 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     // Clause 13.2.3.7A: the pre-condition is INITIALIZED or READY; in INITIALIZED attach() is invoked internally with the URL; the state is DOWNLOADING
     // from here to the end of the download, when the listener moves it to IDLE
-    override fun downloadAndStore(url: String, serviceComponents: List<String>, background: Boolean, deadline: java.time.Instant?, expiry: java.time.Instant?): String {
+    override fun downloadAndStore(
+        url: String, serviceComponents: List<String>, background: Boolean, deadline: java.time.Instant?, expiry: java.time.Instant?, mediaDeliverySessionId: String?
+    ): String {
+        requireSession(mediaDeliverySessionId)
         val before = mediaPlayerState
         check(before == MediaPlayerStates.INITIALIZED || before == MediaPlayerStates.READY) {
             "downloadAndStore() needs the Media Player in the state INITIALIZED or READY, it is $before"
@@ -594,7 +609,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     }
 
     // clause 13.2.3.8: playback ends, its requests and the current MPD are removed and the Media Player is INITIALIZED again
-    override fun reset() {
+    override fun reset(mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         downloads?.cancelActive()
         transportConnections.clear()
         serviceOperationPoints.clear()
@@ -607,7 +623,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         mediaPlayerState = MediaPlayerStates.INITIALIZED
     }
 
-    override fun destroy() {
+    override fun destroy(mediaDeliverySessionId: String?) {
+        requireSession(mediaDeliverySessionId)
         serviceDescriptionMonitor?.release()
         downloads?.release()
         downloadWorker?.shutdownNow()
