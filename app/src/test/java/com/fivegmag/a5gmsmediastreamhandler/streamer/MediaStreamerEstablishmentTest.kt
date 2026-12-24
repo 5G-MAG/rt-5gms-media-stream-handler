@@ -3,7 +3,10 @@ package com.fivegmag.a5gmsmediastreamhandler.streamer
 import com.fivegmag.a5gmscommonlibrary.helpers.DeliveryProtocols
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerNotificationEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.TransportProtocols
+import com.fivegmag.a5gmscommonlibrary.models.DynamicPolicyInvocationConfiguration
 import com.fivegmag.a5gmscommonlibrary.models.EntryPoint
+import com.fivegmag.a5gmscommonlibrary.models.NetworkAssistanceConfiguration
+import com.fivegmag.a5gmscommonlibrary.models.PolicyTemplateBinding
 import com.fivegmag.a5gmscommonlibrary.session.StreamingRequest
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaPlayerNotification
 import okhttp3.mockwebserver.MockResponse
@@ -49,6 +52,29 @@ class MediaStreamerEstablishmentTest {
         StreamingRequest(ArrayList(entries.toList()), sessionId, deliveryProtocols = protocols?.let { ArrayList(it) })
 
     private fun entryAt(path: String) = EntryPoint(server.url(path).toString(), null, null, ingest)
+
+    // TS 26.512 V19.3.0 clause 5.1: the QoS policy and the support for AF-based network assistance accessed at M5u are further passed to the Media Streamer
+    @Test
+    fun case_94053c7ead2b_theMediaStreamerKeepsThePolicyAndNetworkAssistanceConfigurationsOfTheRequest() {
+        server.enqueue(MockResponse().setResponseCode(200))
+        server.enqueue(MockResponse().setResponseCode(200))
+        val policy = DynamicPolicyInvocationConfiguration(
+            arrayListOf("https://maf.example/dp/"), arrayListOf(PolicyTemplateBinding("gold", "pt1")), arrayListOf("SDF_METHOD_5_TUPLE")
+        )
+        val assistance = NetworkAssistanceConfiguration(arrayListOf("https://maf.example/na/"))
+        val streamer = streamer()
+        assertNull(streamer.dynamicPolicyInvocationConfiguration)
+        assertNull(streamer.networkAssistanceConfiguration)
+        streamer.handleStreamingRequest(
+            StreamingRequest(arrayListOf(entryAt("/ingest/entry")), sessionId, dynamicPolicyInvocationConfiguration = policy, networkAssistanceConfiguration = assistance)
+        )
+        assertEquals(policy, streamer.dynamicPolicyInvocationConfiguration)
+        assertEquals(assistance, streamer.networkAssistanceConfiguration)
+        // the next session is served with its own information: a request without them leaves none behind
+        streamer.handleStreamingRequest(request(entryAt("/ingest/entry")))
+        assertNull(streamer.dynamicPolicyInvocationConfiguration)
+        assertNull(streamer.networkAssistanceConfiguration)
+    }
 
     // TS 26.512 V19.3.0 clause 5.6.1: "The Media Streamer shall send an HTTP GET message to the 5GMSu AS including the URL of the Media Streamer Entry resource."
     @Test

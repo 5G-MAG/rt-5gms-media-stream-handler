@@ -3,7 +3,9 @@ package com.fivegmag.a5gmsmediastreamhandler.streamer
 import androidx.media3.common.util.UnstableApi
 import com.fivegmag.a5gmscommonlibrary.helpers.MediaPlayerNotificationEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.UserAgentTokens
+import com.fivegmag.a5gmscommonlibrary.models.DynamicPolicyInvocationConfiguration
 import com.fivegmag.a5gmscommonlibrary.models.EntryPoint
+import com.fivegmag.a5gmscommonlibrary.models.NetworkAssistanceConfiguration
 import com.fivegmag.a5gmscommonlibrary.session.StreamingRequest
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaPlayerNotification
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.MediaPlayerNotificationListener
@@ -122,6 +124,18 @@ class MediaStreamer(
     // the Media Streamer Entry that the Media Streamer selected for the session
     @Volatile private var selectedEntry: EntryPoint? = null
 
+    /**
+     * The QoS policy of the Service Access Information that the Media Session Handler passed on with the request (clause 5.1 of TS 26.512 V19.3.0:
+     * "Certain types of configuration and policy information accessed over reference point M5u ... are further passed to the Media Streamer via the M7u
+     * API"); null if the Provisioning Session has none. The text does not say what the Media Streamer does with it, so the Media Streamer only holds it.
+     */
+    @Volatile var dynamicPolicyInvocationConfiguration: DynamicPolicyInvocationConfiguration? = null
+        private set
+
+    /** The support for AF-based network assistance of the Service Access Information, passed on in the same way; null if the Provisioning Session has none */
+    @Volatile var networkAssistanceConfiguration: NetworkAssistanceConfiguration? = null
+        private set
+
     // the media source that the application gave and that is not yet started, and the one that is streaming
     private var pendingSource: MediaSource? = null
     private var activeSource: MediaSource? = null
@@ -166,6 +180,8 @@ class MediaStreamer(
             selectedEntry = null
             mediaDeliverySessionIdentifier = request.mediaDeliverySessionIdentifier
             deliveryProtocols = request.deliveryProtocols?.toList()
+            dynamicPolicyInvocationConfiguration = request.dynamicPolicyInvocationConfiguration
+            networkAssistanceConfiguration = request.networkAssistanceConfiguration
             generation
         }
         replaced?.stop()
@@ -310,6 +326,8 @@ class MediaStreamer(
             activeSource = null
             pendingSource = null
             selectedEntry = null
+            dynamicPolicyInvocationConfiguration = null
+            networkAssistanceConfiguration = null
             released = connections.statuses()
             connections.clear()
             entryResource = null
