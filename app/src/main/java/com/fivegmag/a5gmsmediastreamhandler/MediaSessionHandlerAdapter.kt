@@ -350,8 +350,9 @@ class MediaSessionHandlerAdapter() {
         contentId: String? = null,
         entryPoint: String? = null,
         domainNames: List<String>? = null,
-        accessToken: String? = null
-    ) = outgoingMessageHandler.createMediaDeliverySession(serviceId, contentId, entryPoint, domainNames, accessToken)
+        accessToken: String? = null,
+        serviceAccessInformation: com.fivegmag.a5gmscommonlibrary.models.ServiceAccessInformation? = null
+    ) = outgoingMessageHandler.createMediaDeliverySession(serviceId, contentId, entryPoint, domainNames, accessToken, serviceAccessInformation)
 
     /**
      * The Stop command of the application to the Media Streamer (TS 26.501 V19.4.0 clause 6.4, step 2): the Media Streamer stops streaming and

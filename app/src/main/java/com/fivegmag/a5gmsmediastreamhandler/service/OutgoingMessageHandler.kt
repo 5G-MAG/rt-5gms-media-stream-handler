@@ -22,6 +22,30 @@ class OutgoingMessageHandler {
 
     companion object {
         const val TAG = "5GMS-OutgoingMessageHandler"
+
+        /**
+         * The message CREATE_MEDIA_DELIVERY_SESSION of createMediaDeliverySession() (table 11.2.2.1-1 of TS 26.510 V19.2.0). serviceAccessInformation is
+         * the Service Access Information that the application has already acquired via private means at M8 and "may be supplied directly to the Media
+         * Session Handler at reference point M6u as additional parameters" (clause 5.1 of TS 26.512 V19.3.0): implementation choice (the specification
+         * is silent), the key SERVICE_ACCESS_INFORMATION of the common library.
+         */
+        fun createMediaDeliverySessionBundle(
+            serviceId: String,
+            contentId: String?,
+            entryPoint: String?,
+            domainNames: List<String>?,
+            accessToken: String?,
+            serviceAccessInformation: com.fivegmag.a5gmscommonlibrary.models.ServiceAccessInformation? = null
+        ): Bundle {
+            val bundle = Bundle()
+            bundle.putString(SessionHandlerBundleKeys.SERVICE_ID, serviceId)
+            contentId?.let { bundle.putString(SessionHandlerBundleKeys.CONTENT_ID, it) }
+            entryPoint?.let { bundle.putString(SessionHandlerBundleKeys.ENTRY_POINT, it) }
+            domainNames?.let { bundle.putStringArrayList(SessionHandlerBundleKeys.DOMAIN_NAMES, ArrayList(it)) }
+            accessToken?.let { bundle.putString(SessionHandlerBundleKeys.ACCESS_TOKEN, it) }
+            serviceAccessInformation?.let { bundle.putParcelable(SessionHandlerBundleKeys.SERVICE_ACCESS_INFORMATION, it) }
+            return bundle
+        }
     }
 
     fun handleServiceConnected(service: IBinder, mHandler: Messenger) {
@@ -67,17 +91,13 @@ class OutgoingMessageHandler {
         contentId: String?,
         entryPoint: String?,
         domainNames: List<String>?,
-        accessToken: String?
+        accessToken: String?,
+        serviceAccessInformation: com.fivegmag.a5gmscommonlibrary.models.ServiceAccessInformation? = null
     ) {
         if (!canSendMessage()) {
             return
         }
-        val bundle = Bundle()
-        bundle.putString(SessionHandlerBundleKeys.SERVICE_ID, serviceId)
-        contentId?.let { bundle.putString(SessionHandlerBundleKeys.CONTENT_ID, it) }
-        entryPoint?.let { bundle.putString(SessionHandlerBundleKeys.ENTRY_POINT, it) }
-        domainNames?.let { bundle.putStringArrayList(SessionHandlerBundleKeys.DOMAIN_NAMES, ArrayList(it)) }
-        accessToken?.let { bundle.putString(SessionHandlerBundleKeys.ACCESS_TOKEN, it) }
+        val bundle = createMediaDeliverySessionBundle(serviceId, contentId, entryPoint, domainNames, accessToken, serviceAccessInformation)
         sendMessageByTypeAndBundle(SessionHandlerMessageTypes.CREATE_MEDIA_DELIVERY_SESSION, bundle)
     }
 
