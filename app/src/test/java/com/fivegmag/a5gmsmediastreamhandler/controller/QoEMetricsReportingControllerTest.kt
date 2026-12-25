@@ -170,4 +170,25 @@ class QoEMetricsReportingControllerTest {
 
         io.mockk.verify(exactly = 0) { mockOutgoingMessageHandler.sendMessageByTypeAndBundle(any(), any()) }
     }
+
+    // TS 26.510 V19.2.0 clause 5.6.3: the Media Session Handler configures the job with the set of metrics, in the format of clause L.2 of which only the
+    // attribute metrics is used: the reporter of the job works with the metrics of the attribute
+    @Test
+    fun case_ddd125c4ae38_theReporterOfAJobWorksWithTheMetricsOfTheJobConfiguration() {
+        val qm10 = "urn:3GPP:ns:PSS:DASH:QM10"
+        val request = com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsRequest(
+            scheme = qm10, samplingPeriod = 1, reportingInterval = 30, metrics = arrayListOf("$qm10#HttpList"), metricsReportingConfigurationId = "ran-nr-1",
+            jobConfiguration = """<QmcConfiguration xmlns="urn:3GPP:ns:PSS:DASH:QMC14" metrics="BufferLevel(1000)"/>"""
+        )
+        val playbackRequest = mockk<com.fivegmag.a5gmscommonlibrary.session.PlaybackRequest>(relaxed = true)
+        io.mockk.every { playbackRequest.mediaStreamingSessionIdentifier } returns "session-1"
+        io.mockk.every { playbackRequest.qoeMetricsRequests } returns arrayListOf(request)
+        controller.initialize()
+        controller.handleTriggerPlayback(playbackRequest)
+
+        val reporters = controller.javaClass.getDeclaredField("activeQoeMetricsReporterById").also { it.isAccessible = true }.get(controller) as Map<*, *>
+        val reporter = reporters["ran-nr-1"]!!
+        val last = reporter.javaClass.getDeclaredField("lastQoeMetricsRequest").also { it.isAccessible = true }.get(reporter) as com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsRequest
+        assertEquals(listOf("$qm10#BufferLevel"), last.metrics)
+    }
 }

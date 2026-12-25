@@ -13,6 +13,7 @@ import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsResponse
 import com.fivegmag.a5gmscommonlibrary.session.PlaybackRequest
 import com.fivegmag.a5gmsmediastreamhandler.MediaSessionHandlerAdapter
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.IExoPlayerAdapter
+import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.QmcJobConfiguration
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.QoeMetricsReporterExoplayer
 import com.fivegmag.a5gmsmediastreamhandler.service.OutgoingMessageHandler
 import org.greenrobot.eventbus.EventBus
@@ -81,10 +82,9 @@ class QoEMetricsReportingController(
     override fun handleTriggerPlayback(playbackRequest: PlaybackRequest) {
         resetState()
         recordingSessionId = getRecordingSessionId(playbackRequest)
-        setLastQoeMetricsRequests(
-            playbackRequest.qoeMetricsRequests
-        )
-        initializeQoeMetricsReporter(playbackRequest.qoeMetricsRequests)
+        val requests = ArrayList(playbackRequest.qoeMetricsRequests.map { QmcJobConfiguration.effective(it) })
+        setLastQoeMetricsRequests(requests)
+        initializeQoeMetricsReporter(requests)
     }
 
     private fun initializeQoeMetricsReporter(qoeMetricsRequests: ArrayList<QoeMetricsRequest>) {
@@ -221,7 +221,8 @@ class QoEMetricsReportingController(
     override fun handleGetQoeMetricsReport(msg: Message) {
         val bundle: Bundle = msg.data
         bundle.classLoader = QoeMetricsRequest::class.java.classLoader
-        val qoeMetricsRequest: QoeMetricsRequest? = bundle.getParcelable("qoeMetricsRequest")
+        // the configuration of the job in the format of clause L.2 decides the metrics (TS 26.510 V19.2.0 clause 5.6.3)
+        val qoeMetricsRequest: QoeMetricsRequest? = bundle.getParcelable<QoeMetricsRequest>("qoeMetricsRequest")?.let { QmcJobConfiguration.effective(it) }
         val scheme = qoeMetricsRequest?.scheme
 
         Log.d(
