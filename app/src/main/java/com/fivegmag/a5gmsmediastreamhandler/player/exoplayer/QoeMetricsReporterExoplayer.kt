@@ -258,6 +258,10 @@ class QoeMetricsReporterExoplayer(
                 val crossings = ArrayList<ThresholdCrossing>()
                 if (Metrics.BUFFER_LEVEL.substringAfter('#') in monitor.metrics())
                     crossings += monitor.sample(Metrics.BUFFER_LEVEL.substringAfter('#'), exoPlayerAdapter.getBufferLength().toDouble())
+                // implementation choice (the specification is silent, O-35): the value of AvgThroughput is the average throughput that the player computes
+                // in the ABR logic, in bit/s (TS 26.512 V19.3.0 table 13.2.6-1, averageThroughput); the other metrics that are lists or objects have no number
+                if ("AvgThroughput" in monitor.metrics())
+                    crossings += monitor.sample("AvgThroughput", exoPlayerAdapter.getAverageThroughput().toDouble())
                 initialPlayoutDelayTracker.getInitialPlayoutDelay()?.let {
                     if ("InitialPlayoutDelay" in monitor.metrics()) crossings += monitor.sample("InitialPlayoutDelay", it.toDouble())
                 }

@@ -79,10 +79,38 @@ class ThresholdSamplingTest {
         assertEquals(12_000.0, collector.crossings[0].crossing.value, 0.0)
     }
 
-    // the same choice: a metric that is a list of entries (here the average throughput) has no single value, and no value is made up for it
+    // the same choice (O-35, TS 26.510 V19.2.0 clause 5.2.11.1): the value of AvgThroughput is the average throughput that the player computes in
+    // the ABR logic in bit/s (table 13.2.6-1 of TS 26.512 V19.3.0 gives it as averageThroughput)
+    @Test
+    fun case_a1d2b494739a_theAverageThroughputIsComparedInBitPerSecond() {
+        every { adapter.getAverageThroughput() } returns 5_000_000L
+        reporter.initialize(request("urn:3GPP:ns:PSS:DASH:QM10#AvgThroughput" to 4_000_000f))
+        ShadowLooper.idleMainLooper(3500, TimeUnit.MILLISECONDS)
+        assertEquals(1, collector.crossings.size)
+        assertEquals("AvgThroughput", collector.crossings[0].crossing.metric)
+        assertEquals(5_000_000.0, collector.crossings[0].crossing.value, 0.0)
+        assertTrue(collector.crossings[0].crossing.positive)
+    }
+
+    @Test
+    fun case_d3d82ca36063_theAverageThroughputFallingBelowANegativeThresholdIsReported() {
+        every { adapter.getAverageThroughput() } returns 5_000_000L
+        reporter.initialize(
+            QoeMetricsRequest("urn:3GPP:ns:PSS:DASH:QM10", 1, 0, ArrayList(), "c1", null, hashMapOf("urn:3GPP:ns:PSS:DASH:QM10#AvgThroughput" to arrayListOf(4_000_000f)))
+        )
+        ShadowLooper.idleMainLooper(1500, TimeUnit.MILLISECONDS)
+        assertTrue(collector.crossings.isEmpty())
+        every { adapter.getAverageThroughput() } returns 3_000_000L
+        ShadowLooper.idleMainLooper(1500, TimeUnit.MILLISECONDS)
+        assertEquals(1, collector.crossings.size)
+        assertEquals(3_000_000.0, collector.crossings[0].crossing.value, 0.0)
+        assertEquals(false, collector.crossings[0].crossing.positive)
+    }
+
+    // the same choice: a metric that is a list of entries without one number (here the representation switches) has no single value, and none is made up for it
     @Test
     fun aMetricThatIsAListOfEntriesIsNeverCompared() {
-        reporter.initialize(request("urn:3GPP:ns:PSS:DASH:QM10#AvgThroughput" to 0f))
+        reporter.initialize(request("urn:3GPP:ns:PSS:DASH:QM10#RepSwitchList" to 0f))
         bus.post(PlaybackStartTriggerEvent(1000))
         bus.post(FirstFrameRenderedEvent(1800))
         ShadowLooper.idleMainLooper(3500, TimeUnit.MILLISECONDS)
