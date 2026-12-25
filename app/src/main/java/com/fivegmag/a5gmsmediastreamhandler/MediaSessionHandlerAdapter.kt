@@ -46,6 +46,7 @@ import com.fivegmag.a5gmsmediastreamhandler.service.PlayerCapabilityPayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.MediaSessionHandlerPackage
 import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlIntents
 import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlPayloads
+import com.fivegmag.a5gmsmediastreamhandler.service.UserPreferencePayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.IncomingMessageHandler
 import com.fivegmag.a5gmsmediastreamhandler.service.MessengerService
 import com.fivegmag.a5gmsmediastreamhandler.service.OutgoingMessageHandler
@@ -374,6 +375,22 @@ class MediaSessionHandlerAdapter() {
     /** requestDeliveryBoost(), table 11.4.1.2-1; the return value (table 11.4.1.2-2) goes to the NetworkAssistanceListener */
     fun requestDeliveryBoost(sessionId: String, componentReference: String) = outgoingMessageHandler.sendClientApiRequest(
         SessionHandlerMessageTypes.REQUEST_DELIVERY_BOOST, NetworkAssistancePayloads.request(sessionId, componentReference)
+    )
+
+    /**
+     * The consumption reporting user preferences that the Media Player transmits to the Media Session Handler (step 8 of clause 5.6.1 and step 2 of clause
+     * 5.12.3 of TS 26.501): whether the user allows consumption reports to be sent (implementation choice, the specification is silent)
+     */
+    fun setConsumptionReportingPreferences(enabled: Boolean) = outgoingMessageHandler.sendClientApiRequest(
+        UserPreferencePayloads.CONSUMPTION_REPORTING_MESSAGE, UserPreferencePayloads.consumptionReporting(enabled)
+    )
+
+    /**
+     * The user preference for the delivery network of a hybrid unicast and MBS service (clause 5.12.4.1 of TS 26.501): DeliveryNetworkPreferences.AUTOMATIC
+     * (the default) or UNICAST; the Media Session Handler tells this instance where the manifest is requested when that changes (implementation choice)
+     */
+    fun setDeliveryNetworkPreference(preference: String) = outgoingMessageHandler.sendClientApiRequest(
+        UserPreferencePayloads.DELIVERY_NETWORK_MESSAGE, UserPreferencePayloads.deliveryNetwork(preference)
     )
 
     /** The status of Consumption Reporting (table 11.5.2-1), returned to the GeneralSessionListener */
