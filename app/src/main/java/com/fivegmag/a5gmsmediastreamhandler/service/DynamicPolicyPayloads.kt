@@ -4,6 +4,7 @@ import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerBundleKeys as Keys
 import com.fivegmag.a5gmscommonlibrary.models.BdtWindow
 import com.fivegmag.a5gmscommonlibrary.models.DynamicPolicyStatus
 import com.fivegmag.a5gmscommonlibrary.models.PolicyTemplateBinding
+import com.fivegmag.a5gmscommonlibrary.models.ProtocolDescription
 
 /** Read access to the payload of a message of the Media Session Handler; implemented over a Bundle (BundleReader) and over a map in the tests */
 interface PayloadReader {
@@ -49,7 +50,9 @@ object DynamicPolicyPayloads {
 
     /**
      * Table 11.3.1.2-1. componentReference, targetDownlinkBitRate and targetUplinkBitRate are not parameters of the method: they are the
-     * extension that the Media Session Handler documents for a QoS-related Policy Template.
+     * extension that the Media Session Handler documents for a QoS-related Policy Template. mediaTransportParameters is the description of the media
+     * transport protocol of the application flow that the invoker gives for a Policy Template that marks the media traffic (clause 5.3.3.2 of
+     * TS 26.510 V19.2.0); it is left out of the payload when it is null.
      */
     fun activatePolicyRequest(
         sessionId: String,
@@ -57,14 +60,16 @@ object DynamicPolicyPayloads {
         estimatedTransferVolume: Long?,
         componentReference: String?,
         targetDownlinkBitRate: String?,
-        targetUplinkBitRate: String?
+        targetUplinkBitRate: String?,
+        mediaTransportParameters: ProtocolDescription? = null
     ): Map<String, Any?> = mapOf(
         Keys.MEDIA_DELIVERY_SESSION_IDENTIFIER to sessionId,
         Keys.SERVICE_OPERATION_POINT_REFERENCE to serviceOperationPointReference,
         Keys.ESTIMATED_TRANSFER_VOLUME to estimatedTransferVolume,
         Keys.COMPONENT_REFERENCE to componentReference,
         Keys.TARGET_DOWNLINK_BIT_RATE to targetDownlinkBitRate,
-        Keys.TARGET_UPLINK_BIT_RATE to targetUplinkBitRate
+        Keys.TARGET_UPLINK_BIT_RATE to targetUplinkBitRate,
+        Keys.MEDIA_TRANSPORT_PARAMETERS to mediaTransportParameters
     )
 
     /**

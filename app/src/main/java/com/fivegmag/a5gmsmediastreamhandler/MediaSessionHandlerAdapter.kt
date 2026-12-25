@@ -275,6 +275,7 @@ class MediaSessionHandlerAdapter() {
     /**
      * activatePolicy(), table 11.3.1.2-1; the return value (table 11.3.1.2-2) goes to the DynamicPolicyListener. A Policy Template that is
      * QoS-related needs componentReference and the target bit rates, which are not parameters of the method (see the Media Session Handler).
+     * mediaTransportParameters describes the media transport protocol of the application flow; the Media Session Handler conveys it to the Media AF.
      */
     fun activatePolicy(
         sessionId: String,
@@ -282,11 +283,13 @@ class MediaSessionHandlerAdapter() {
         estimatedTransferVolume: Long? = null,
         componentReference: String? = null,
         targetDownlinkBitRate: String? = null,
-        targetUplinkBitRate: String? = null
+        targetUplinkBitRate: String? = null,
+        mediaTransportParameters: ProtocolDescription? = null
     ) = outgoingMessageHandler.sendClientApiRequest(
         SessionHandlerMessageTypes.ACTIVATE_POLICY,
         DynamicPolicyPayloads.activatePolicyRequest(
-            sessionId, serviceOperationPointReference, estimatedTransferVolume, componentReference, targetDownlinkBitRate, targetUplinkBitRate
+            sessionId, serviceOperationPointReference, estimatedTransferVolume, componentReference, targetDownlinkBitRate, targetUplinkBitRate,
+            mediaTransportParameters
         )
     )
 
