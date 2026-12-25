@@ -106,6 +106,15 @@ class CaptureMediaSource(
     companion object {
         const val DEFAULT_SEGMENT_MILLIS = 2000
 
+        /** The capture source of the microphone of the device: [AudioRecordCaptureDevice] and the AAC-LC encoder of Android ([MediaCodecAudioEncoder]). The application needs the permission to record audio. */
+        fun microphone(
+            sampleRate: Int = 48000,
+            channelCount: Int = 1,
+            bitRate: Int = MediaCodecAudioEncoder.DEFAULT_BIT_RATE,
+            segmentMillis: Int = DEFAULT_SEGMENT_MILLIS
+        ): CaptureMediaSource =
+            CaptureMediaSource(AudioRecordCaptureDevice(sampleRate, channelCount), MediaCodecAudioEncoder(sampleRate, channelCount, bitRate), segmentMillis)
+
         /** The number of access units of AAC-LC that [millis] of audio at [sampleRate] needs, at least one (rounded up) */
         fun samplesPerSegment(sampleRate: Int, millis: Int): Int {
             val samples = sampleRate.toLong() * millis / 1000
