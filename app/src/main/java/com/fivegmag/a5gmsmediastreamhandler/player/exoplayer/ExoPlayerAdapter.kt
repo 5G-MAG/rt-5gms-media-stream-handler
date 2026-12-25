@@ -739,6 +739,12 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         return ""
     }
 
+    private var pathMetricsProvider: (() -> List<List<String>>)? = null
+
+    override fun setPathMetricsProvider(provider: (() -> List<List<String>>)?) {
+        pathMetricsProvider = provider
+    }
+
     // TS 26.512 V19.3.0 table 13.2.6-1: state is one of table 13.2.2-1, averageThroughput is in bit/s, bufferLength, liveLatency and mediaTime are floats in seconds,
     // playbackRate is 1.0 for normal speed
     override fun getStatusInformation(status: String): Any? = getStatusInformation(status, null)
@@ -759,6 +765,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             StatusInformation.TRANSPORT_CONNECTION_STATUSES -> return transportConnections.statuses()
             StatusInformation.SERVICE_OPERATION_POINTS -> return serviceOperationPoints.points()
             StatusInformation.OPERATIVE_SERVICE_OPERATION_POINT -> return serviceOperationPoints.operative()
+            // implementation choice, text silent: no metrics collecting scheme configured, no data blobs
+            StatusInformation.PATH_METRICS -> return pathMetricsProvider?.invoke() ?: emptyList<List<String>>()
             else -> {
                 return null
             }

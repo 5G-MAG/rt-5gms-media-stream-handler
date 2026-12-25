@@ -158,6 +158,12 @@ interface IExoPlayerAdapter {
      */
     fun notifyMetricEvent(event: String, metricIdentifier: String?) {}
 
+    /**
+     * Where the status information pathmetrics of table 13.2.6-1 of TS 26.512 V19.3.0 comes from: the metrics collection of the media delivery session
+     * gives, for each configured metrics collecting scheme, the data blobs of the metrics at the time of the query. null: no metrics are collected.
+     */
+    fun setPathMetricsProvider(provider: (() -> List<List<String>>)?) {}
+
     // Device information for QoE metrics
     fun getVideoWidth(): Int
     fun getVideoHeight(): Int

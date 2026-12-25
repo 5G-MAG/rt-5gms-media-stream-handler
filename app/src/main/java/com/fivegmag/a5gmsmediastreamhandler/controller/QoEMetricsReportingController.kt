@@ -49,8 +49,28 @@ class QoEMetricsReportingController(
 
     override fun initialize() {
         exoPlayerAdapter.eventBus.register(this)
+        exoPlayerAdapter.setPathMetricsProvider { pathMetrics() }
         registerExoplayerQoeMetricsReporter()
     }
+
+    /**
+     * The status information pathmetrics of the Media Player (table 13.2.6-1 of TS 26.512 V19.3.0): "A data blob of metrics for each configured metrics
+     * collecting scheme." Implementation choice (the specification is silent): one member of the outer array for each scheme that a metrics reporting
+     * configuration of the media delivery session configures, in the order of the configurations; its members are the reports (the XML of the scheme)
+     * that the metrics collection of each configuration of that scheme gives now. A configuration whose metrics cannot be read now is left out and
+     * nothing is reset by reading.
+     */
+    private fun pathMetrics(): List<List<String>> =
+        lastQoeMetricsRequestsById.values.groupBy { it.scheme }.values.map { requests ->
+            requests.mapNotNull { request ->
+                val reporter = activeQoeMetricsReporterById[request.metricsReportingConfigurationId] ?: return@mapNotNull null
+                try {
+                    reporter.getQoeMetricsReport(request, reportingClientId, recordingSessionId)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }
 
     private fun registerExoplayerQoeMetricsReporter() {
         availableQoeMetricsReporterExoplayerByScheme[QoeMetricsReporterExoplayer.SCHEME] = QoeMetricsReporterExoplayer::class
