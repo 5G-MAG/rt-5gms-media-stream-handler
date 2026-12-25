@@ -59,6 +59,61 @@ class ThresholdMonitorUnitTest {
         assertTrue(m.sample("AvgThroughput", 5.0).isEmpty())
     }
 
+    // The rows of the audit that the monitor meets for every metric that has one number (the value that the player gives is chosen in
+    // QoeMetricsReporterExoplayer, see ThresholdSamplingTest): each sentence is one test.
+
+    @Test
+    fun case_e621811d5511_aMetricIsReportedOnceWhenItsValueExceedsOneOfTheThresholds() {
+        val m = ThresholdMonitor(mapOf("BufferLevel" to listOf(1000f, 5000f)), null)
+        val first = m.sample("BufferLevel", 1500.0)
+        assertEquals(1, first.size)
+        assertEquals(true, first[0].positive)
+        assertTrue(m.sample("BufferLevel", 1600.0).isEmpty())
+    }
+
+    @Test
+    fun case_ff69138f9638_aPositiveCrossingIsReportedAgainOnlyAfterTheValueFellBelowTheThresholdAndExceededItAgain() {
+        val m = ThresholdMonitor(mapOf("BufferLevel" to listOf(1000f)), null)
+        assertEquals(1, m.sample("BufferLevel", 1500.0).size)
+        assertTrue(m.sample("BufferLevel", 1800.0).isEmpty())
+        assertTrue(m.sample("BufferLevel", 400.0).isEmpty())
+        assertEquals(1, m.sample("BufferLevel", 1200.0).size)
+    }
+
+    @Test
+    fun case_bcef7fc84b8f_aMetricIsReportedOnceWhenItsValueFallsBelowOneOfTheThresholds() {
+        val m = ThresholdMonitor(null, mapOf("BufferLevel" to listOf(1000f, 500f)))
+        val first = m.sample("BufferLevel", 800.0)
+        assertEquals(1, first.size)
+        assertEquals(false, first[0].positive)
+        assertTrue(m.sample("BufferLevel", 700.0).isEmpty())
+    }
+
+    @Test
+    fun case_7ea463004a55_aNegativeCrossingIsReportedAgainOnlyAfterTheValueExceededTheThresholdAndFellBelowItAgain() {
+        val m = ThresholdMonitor(null, mapOf("BufferLevel" to listOf(1000f)))
+        assertEquals(1, m.sample("BufferLevel", 800.0).size)
+        assertTrue(m.sample("BufferLevel", 600.0).isEmpty())
+        assertTrue(m.sample("BufferLevel", 1500.0).isEmpty())
+        assertEquals(1, m.sample("BufferLevel", 900.0).size)
+    }
+
+    // an unqualified term identifier is an index of the map as well as a fully qualified one; the value of a member is an array of thresholds
+    @Test
+    fun case_5a54dce9bcd7_theIndexOfTheMapIsAnUnqualifiedTermIdentifierAndTheValueAnArrayOfThresholds() {
+        val m = ThresholdMonitor(mapOf("BufferLevel" to listOf(1000f, 2000f), "AvgThroughput" to listOf(4_000_000f)), null)
+        assertEquals(setOf("BufferLevel", "AvgThroughput"), m.metrics())
+        assertEquals(2, m.sample("BufferLevel", 2500.0).size)
+        assertEquals(1, m.sample("AvgThroughput", 5_000_000.0).size)
+    }
+
+    @Test
+    fun case_fb057d96e3c1_theNegativeMapHasTheSameIndexAndValueForm() {
+        val m = ThresholdMonitor(null, mapOf("BufferLevel" to listOf(1000f, 2000f)))
+        assertEquals(setOf("BufferLevel"), m.metrics())
+        assertEquals(2, m.sample("BufferLevel", 500.0).size)
+    }
+
     @Test
     fun noThresholdsIsEmpty() {
         assertTrue(ThresholdMonitor(null, null).isEmpty())
