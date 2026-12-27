@@ -7,6 +7,10 @@ import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 
 import androidx.media3.exoplayer.source.MediaLoadData
+import com.fasterxml.jackson.core.JsonGenerator
+import com.fasterxml.jackson.databind.JsonSerializer
+import com.fasterxml.jackson.databind.SerializerProvider
+import com.fasterxml.jackson.databind.module.SimpleModule
 import com.fasterxml.jackson.dataformat.xml.XmlMapper
 
 
@@ -19,6 +23,7 @@ import com.fivegmag.a5gmscommonlibrary.helpers.VrMetrics
 import com.fivegmag.a5gmscommonlibrary.helpers.XmlSchemaStrings
 import com.fivegmag.a5gmscommonlibrary.helpers.ignoreParcelableStability
 import com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.trackers.BufferLevelTracker
+import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.InactivityType
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.InitialPlayoutDelay
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.PlayoutDelayforMediaStartup
 
@@ -473,9 +478,24 @@ class QoeMetricsReporterExoplayer(
 
 
 
+    // The reception report schema of TS 26.247 (clause 10.6.2, simple type InactivityType) names the three reasons of clause 10.2.4 Pause, BufferControl
+    // and Error, while the enumeration of the common library is named after the reasons (USER_REQUEST, CLIENT_MEASURE, ERROR)
+    private object InactivityTypeSerializer : JsonSerializer<InactivityType>() {
+        override fun serialize(value: InactivityType, generator: JsonGenerator, serializers: SerializerProvider) {
+            generator.writeString(
+                when (value) {
+                    InactivityType.USER_REQUEST -> "Pause"
+                    InactivityType.CLIENT_MEASURE -> "BufferControl"
+                    InactivityType.ERROR -> "Error"
+                }
+            )
+        }
+    }
+
     @SuppressLint("Range")
     private fun serializeReceptionReportToXml(input: ReceptionReport): String {
         val xmlMapper = XmlMapper().ignoreParcelableStability()
+        xmlMapper.registerModule(SimpleModule().addSerializer(InactivityType::class.java, InactivityTypeSerializer))
         val serializedResult = xmlMapper.writeValueAsString(input)
 
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>$serializedResult"
