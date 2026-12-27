@@ -73,6 +73,20 @@ interface IExoPlayerAdapter {
     fun setDeliveryProtocols(protocols: List<String>?)
 
     /**
+     * The DRM configuration of the next playback (TS 26.501 V19.4.0 clause 5.14.2): the DRM system and the license server that the Media Access Client
+     * requests licenses from via reference point M13d. null: the next playback is not protected (as before). Takes effect for the next attach().
+     */
+    fun setDrmConfiguration(configuration: DrmConfiguration?)
+
+    /**
+     * The authorization tokens that the application provides to the Media Access Client and the DRM Client (clause 5.14.2, step 18): the license
+     * requests of the next playback carry them. The key is the HTTP header of the license request and the value the token. Implementation choice (the
+     * specification is silent): how a token reaches the license server is not defined, M13d has no specific procedures (TS 26.512 clause 4.10B). The
+     * tokens are used only for a playback that has a DRM configuration. Takes effect for the next attach().
+     */
+    fun setDrmAuthorizationTokens(tokens: Map<String, String>)
+
+    /**
      * The cmcdReporting setting of the configuration and settings API (TS 26.512 V19.3.0 clause 13.2.4): keys that are reported in addition to
      * those of the client metrics reporting configurations (clause 10.5.1: the Media Player reports the union), the content identifier and
      * the transmission mode. The sid is that of the media delivery session. Null values leave the setting out.

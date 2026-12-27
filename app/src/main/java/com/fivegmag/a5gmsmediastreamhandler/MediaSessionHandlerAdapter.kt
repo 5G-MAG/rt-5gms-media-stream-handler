@@ -337,6 +337,19 @@ class MediaSessionHandlerAdapter() {
      */
     fun setDeliveryProtocols(protocols: List<String>?) = sessionController.setApplicationDeliveryProtocols(protocols)
 
+    /**
+     * The DRM system and the license server for protected content (TS 26.501 V19.4.0 clause 5.14.2): the Media Access Client requests the licenses
+     * from the license server via reference point M13d. null: the content of the next playback is not protected. Takes effect for the next playback.
+     */
+    fun setDrmConfiguration(configuration: com.fivegmag.a5gmsmediastreamhandler.player.exoplayer.DrmConfiguration?) =
+        exoPlayerAdapter.setDrmConfiguration(configuration)
+
+    /**
+     * The authorization tokens that the application provides for the license requests (clause 5.14.2, step 18), by the HTTP header that carries each.
+     * Takes effect for the next playback.
+     */
+    fun setDrmAuthorizationTokens(tokens: Map<String, String>) = exoPlayerAdapter.setDrmAuthorizationTokens(tokens)
+
     /** serviceDescriptionId of the Media Player configuration (clause 13.2.4): selects the service description that applies. Takes effect for the next playback. */
     fun setServiceDescriptionId(id: Long?) = exoPlayerAdapter.setServiceDescriptionId(id)
 

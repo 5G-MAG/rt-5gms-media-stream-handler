@@ -316,6 +316,33 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         return if (target == aimed) dataSpec else dataSpec.withUri(android.net.Uri.parse(target))
     }
 
+    // the DRM configuration and the authorization tokens of the application (see IExoPlayerAdapter.setDrmConfiguration); read by attach()
+    @Volatile private var drmConfiguration: DrmConfiguration? = null
+    @Volatile private var drmAuthorizationTokens: Map<String, String> = emptyMap()
+
+    override fun setDrmConfiguration(configuration: DrmConfiguration?) {
+        drmConfiguration = configuration
+    }
+
+    override fun setDrmAuthorizationTokens(tokens: Map<String, String>) {
+        drmAuthorizationTokens = tokens.toMap()
+    }
+
+    // the MediaItem of a playback: the manifest, its type, and the DRM configuration of the application when there is one; the tokens are sent
+    // with the license requests, and override a header of the configuration that has the same name
+    private fun mediaItemOf(url: String, mimeType: String?): MediaItem {
+        val builder = MediaItem.Builder().setUri(url)
+        mimeType?.let { builder.setMimeType(it) }
+        drmConfiguration?.let { drm ->
+            val drmBuilder = MediaItem.DrmConfiguration.Builder(drm.schemeUuid)
+                .setLicenseRequestHeaders(drm.licenseRequestHeaders + drmAuthorizationTokens)
+                .setMultiSession(drm.multiSession)
+            drm.licenseUri?.let { drmBuilder.setLicenseUri(it) }
+            builder.setDrmConfiguration(drmBuilder.build())
+        }
+        return builder.build()
+    }
+
     override fun setServiceDescriptionId(id: Long?) {
         serviceDescriptionId = id
         serviceOperationPoints.serviceDescriptionSelected(id)
@@ -549,26 +576,14 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         mediaNotifier?.mediaReset()
         serviceDescriptionMonitor?.mediaReset()
 
-        val mediaItem: MediaItem
-        when (contentType) {
-            ContentTypes.DASH -> {
-                mediaItem = MediaItem.Builder()
-                    .setUri(url)
-                    .setMimeType(MimeTypes.APPLICATION_MPD)
-                    .build()
+        val mediaItem = mediaItemOf(
+            url,
+            when (contentType) {
+                ContentTypes.DASH -> MimeTypes.APPLICATION_MPD
+                ContentTypes.HLS -> MimeTypes.APPLICATION_M3U8
+                else -> null
             }
-
-            ContentTypes.HLS -> {
-                mediaItem = MediaItem.Builder()
-                    .setUri(url)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .build()
-            }
-
-            else -> {
-                mediaItem = MediaItem.fromUri(url)
-            }
-        }
+        )
 
         playerInstance.setMediaItem(mediaItem)
         activeMediaItem = mediaItem
