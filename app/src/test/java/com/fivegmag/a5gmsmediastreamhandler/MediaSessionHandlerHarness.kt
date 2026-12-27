@@ -79,7 +79,17 @@ class MediaSessionHandlerHarness {
         return this
     }
 
+    /** The real Media3 player, as the application initializes it with its player view: media is requested over the network (a MockWebServer in the tests) */
+    fun withRealPlayer(): MediaSessionHandlerHarness {
+        adapter.getExoPlayerAdapter().initialize(io.mockk.mockk<androidx.media3.ui.PlayerView>(relaxed = true), RuntimeEnvironment.getApplication())
+        realPlayer = true
+        return this
+    }
+
+    private var realPlayer = false
+
     fun stop() {
         adapter.reset()
+        if (realPlayer) runCatching { adapter.getExoPlayerAdapter().destroy() }
     }
 }
