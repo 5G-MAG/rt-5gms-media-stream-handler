@@ -153,9 +153,10 @@ class M4dMediaRequestsTest {
     // TS 26.510 table 8.8.3.1-1: "The name of the query parameter that the Media Access Function shall use to present the authentication token in
     // the M4 request URL when required to do so." (tokenName) and, in the same table, tokenExpiryName: "The name of the query parameter that the Media
     // Access Function shall use to present the token expiry time point in the cleartext part of the M4 request URL." The Application Provider puts the token and its expiry in the
-    // Media Entry Point that it gives the application; the Media Stream Handler holds no secret and presents the URL at M4d as it was given
+    // Media Entry Point that it gives the application; the Media Stream Handler holds no secret and presents the URL at M4d as it was given.
+    // TS 26.512 clause 4.6.1: "The Media Player shall send an HTTP GET message to the 5GMSd AS including the URL of the Media Player Entry (MPD) resource."
     @Test
-    fun case_030dce634bf8_ffe84ea67fc8_theMediaEntryPointThatCarriesTheTokenAndItsExpiryIsRequestedAtM4dAsItWasGiven() {
+    fun case_030dce634bf8_ffe84ea67fc8_cefad87ec846_theMediaEntryPointThatCarriesTheTokenAndItsExpiryIsRequestedWithHttpGetAtM4dAsItWasGiven() {
         triggerPlayback { playbackRequest(manifestPath = "/manifest.mpd?token=Xq3nK9aZ%2Fb%3D&expires=1798675200&profile=a") }
         waitFor("request the manifest") { requests.any { it.path!!.startsWith("/manifest.mpd") } }
         val request = requests.first { it.path!!.startsWith("/manifest.mpd") }
@@ -216,7 +217,7 @@ class M4dMediaRequestsTest {
     // The player has read the manifest: a track group for each Adaptation Set (the streams), the Content Protection
     // Information for the DRM client, and the pipeline of the subtitles is set up, as the media requests that follow show
     @Test
-    fun case_06b9c34cd7bd_1a3d711d4bb1_4047c0e8d479_thePlayerProcessesTheMediaPlayerEntryAndSetsUpThePipelinesOfItsStreams() {
+    fun case_06b9c34cd7bd_1a3d711d4bb1_4047c0e8d479_9bbae6c1090d_thePlayerProcessesTheMediaPlayerEntryAndSetsUpThePipelinesOfItsStreams() {
         triggerPlayback { playbackRequest() }
         val player = exoPlayer()
         waitFor("read the manifest") { player.currentTracks.groups.size >= 2 }
@@ -392,6 +393,29 @@ class M4dMediaRequestsTest {
         for (request in mediaRequests(2)) {
             assertEquals("mds-1", byHeader(request).getValue("CMCD-Session")["sid"])
             assertNull(inQuery(request))
+        }
+    }
+
+    // TS 26.512 clause 4.9.2: "The default transmission mode in this version of the present document is to report using HTTP request headers." A scheme of CMCD
+    // is provisioned and nothing says how to report: the media requests carry the keys in the CMCD headers and have no CMCD query argument
+    @Test
+    fun case_ef3be8893d8f_theDefaultTransmissionModeOfCmcdIsTheHttpRequestHeaders() {
+        triggerPlayback { playbackRequest(schemes = listOf(cmcd(CmcdSchemes.SESSION))) }
+        for (request in mediaRequests(2)) {
+            assertEquals("mds-1", byHeader(request).getValue("CMCD-Session")["sid"])
+            assertNull(inQuery(request))
+        }
+    }
+
+    // TS 26.512 clause 4.9.2: "The 5GMS-Aware Application may override this configuration." The application asks for the query argument through the settings
+    // API, with no mode in the Service URL or the entry: the media requests carry the argument and no CMCD header
+    @Test
+    fun case_ef3be8893d8f_theApplicationMayOverrideTheTransmissionModeToTheQueryArgument() {
+        harness.adapter.getExoPlayerAdapter().setCmcdUseQueryParameters(true)
+        triggerPlayback { playbackRequest(schemes = listOf(cmcd(CmcdSchemes.SESSION))) }
+        for (request in mediaRequests(2)) {
+            assertTrue(byHeader(request).isEmpty())
+            assertEquals("mds-1", inQuery(request)!!["sid"])
         }
     }
 
