@@ -155,8 +155,12 @@ class M4dMediaRequestsTest {
     // Access Function shall use to present the token expiry time point in the cleartext part of the M4 request URL." The Application Provider puts the token and its expiry in the
     // Media Entry Point that it gives the application; the Media Stream Handler holds no secret and presents the URL at M4d as it was given.
     // TS 26.512 clause 4.6.1: "The Media Player shall send an HTTP GET message to the 5GMSd AS including the URL of the Media Player Entry (MPD) resource."
+    // TS 26.510 clause 5.4.2.1: "If invoked by a Media-aware Application at reference point M6, the Media Session Handler shall initialise a new Media
+    // Access Function instance on behalf of the invoker, and shall initiate media delivery by passing it the Media Entry Point URL." The Media Stream Handler
+    // is the Media Access Function instance of the invoker: the Media Session Handler passes it the Media Entry Point (the playback request), and the
+    // delivery that starts is the request of that URL
     @Test
-    fun case_030dce634bf8_ffe84ea67fc8_cefad87ec846_theMediaEntryPointThatCarriesTheTokenAndItsExpiryIsRequestedWithHttpGetAtM4dAsItWasGiven() {
+    fun case_030dce634bf8_ffe84ea67fc8_cefad87ec846_6f49b889e0ba_theMediaEntryPointThatCarriesTheTokenAndItsExpiryIsRequestedWithHttpGetAtM4dAsItWasGiven() {
         triggerPlayback { playbackRequest(manifestPath = "/manifest.mpd?token=Xq3nK9aZ%2Fb%3D&expires=1798675200&profile=a") }
         waitFor("request the manifest") { requests.any { it.path!!.startsWith("/manifest.mpd") } }
         val request = requests.first { it.path!!.startsWith("/manifest.mpd") }

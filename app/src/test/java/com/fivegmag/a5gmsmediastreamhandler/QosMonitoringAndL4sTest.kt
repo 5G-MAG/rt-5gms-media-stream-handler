@@ -58,9 +58,11 @@ class QosMonitoringAndL4sTest {
     // TS 26.510 clause 5.4.3: "If the Media Access Function is capable of consuming QoS monitoring results, it shall subscribe to receive notifications
     // from the Media Session Handler at reference point M11 concerning successful instantiation of Policy Templates that have QoS monitoring enabled."
     // The subscription is the capability that the Media Session Handler interrogates (TS 26.501 clause 4.2.2, TS 26.512 clause 4.7.3): a Media Player
-    // that consumes the results declares CAPABILITY_QOS, the one that does not consume them does not
+    // that consumes the results declares CAPABILITY_QOS, the one that does not consume them does not. TS 26.512 clause 12.2.1: "3) The ability to configure
+    // certain parameters on the Media Player using methods exposed at reference point M11d. For details see clause 13." The interrogation is one of those
+    // methods that the Media Session Handler is given at M11d
     @Test
-    fun case_a750cb9b28e2_aMediaPlayerThatConsumesQosMonitoringResultsDeclaresTheCapabilityAndOneThatDoesNotLeavesItOut() {
+    fun case_a750cb9b28e2_708c50eb7d3c_aMediaPlayerThatConsumesQosMonitoringResultsDeclaresTheCapabilityAndOneThatDoesNotLeavesItOut() {
         assertTrue(capabilitiesAnswered().isEmpty())
         adapter.setQosMonitoringResultsConsumer { _, _ -> }
         assertEquals(listOf(MediaPlayerCapabilities.CAPABILITY_QOS), capabilitiesAnswered())

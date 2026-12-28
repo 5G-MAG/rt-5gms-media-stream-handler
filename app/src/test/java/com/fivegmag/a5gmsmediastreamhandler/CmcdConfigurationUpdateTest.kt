@@ -65,8 +65,11 @@ class CmcdConfigurationUpdateTest {
         verify(exactly = 1) { adapter.updateCmcdConfiguration(emptyList(), emptyMap(), emptyList()) }
     }
 
+    // TS 26.512 clause 12.2.1: "3) The ability to configure certain parameters on the Media Player using methods exposed at reference point M11d. For
+    // details see clause 13." The Media Session Handler sends the CMCD configurations in force (CMCD_CONFIGURATION_UPDATE at M11d) and the session controller
+    // of the Media Stream Handler receives them as they were sent
     @Test
-    fun theMessageOfTheMediaSessionHandlerReachesTheSessionController() {
+    fun case_708c50eb7d3c_theCmcdConfigurationThatTheMediaSessionHandlerSendsReachesTheSessionController() {
         val session = mockk<com.fivegmag.a5gmsmediastreamhandler.controller.ISessionController>(relaxed = true)
         val handler = IncomingMessageHandler()
         handler.initialize(mockk<IConsumptionReportingController>(relaxed = true), mockk<IQoEMetricsReportingController>(relaxed = true), session)

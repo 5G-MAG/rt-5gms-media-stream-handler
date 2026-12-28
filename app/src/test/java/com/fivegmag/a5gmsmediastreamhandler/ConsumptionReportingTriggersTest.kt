@@ -231,4 +231,32 @@ class ConsumptionReportingTriggersTest {
         askForReport()
         assertEquals(listOf("v1"), units(reports().single()).map { it.get("mediaConsumed").asText() })
     }
+
+    // TS 26.512 clause 12.2.1: "3) The ability to configure certain parameters on the Media Player using methods exposed at reference point M11d." The
+    // Media Session Handler changes the consumption reporting configuration of the playback that is going on (UPDATE_PLAYBACK_CONSUMPTION_REPORTING_CONFIGURATION):
+    // TS 26.510 clause 5.3.6.1: "The consumption reporting entity shall decide whether to activate the consumption reporting procedure for a particular media
+    // delivery session at the start of that session and whenever the Client Consumption Reporting Configuration changes in the related Service Access
+    // Information." The playback started with accessReporting false, where a change of network sends nothing; after the update the next change of network is
+    // reported at once, and after an update that turns it off again it is not
+    @Test
+    fun case_708c50eb7d3c_theMediaSessionHandlerChangesTheConsumptionReportingConfigurationOfThePlaybackThatIsGoingOn() {
+        startPlayback(accessReporting = false)
+        representationSelected("v1")
+        defaultNetworkBecomes(100)
+        defaultNetworkBecomes(101)
+        assertTrue("accessReporting is off: nothing is sent for the change of network", reports().isEmpty())
+        updateConsumptionReportingConfiguration(ConsumptionRequest(accessReporting = true))
+        defaultNetworkBecomes(102)
+        assertEquals("accessReporting is on now: the change of network is reported at once", 1, reports().size)
+        assertEquals(listOf("v1", "v1"), units(reports().single()).map { it.get("mediaConsumed").asText() })
+        updateConsumptionReportingConfiguration(ConsumptionRequest(accessReporting = false))
+        defaultNetworkBecomes(103)
+        assertEquals("accessReporting is off again: nothing more is sent", 1, reports().size)
+    }
+
+    // the Media Session Handler sets the configuration of the playback by the method of reference point M11d
+    private fun updateConsumptionReportingConfiguration(request: ConsumptionRequest) = harness.send(
+        SessionHandlerMessageTypes.UPDATE_PLAYBACK_CONSUMPTION_REPORTING_CONFIGURATION,
+        Bundle().apply { putParcelable("consumptionRequest", request) }
+    )
 }

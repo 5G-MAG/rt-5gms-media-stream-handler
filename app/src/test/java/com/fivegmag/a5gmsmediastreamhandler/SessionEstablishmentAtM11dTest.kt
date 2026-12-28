@@ -70,6 +70,62 @@ class SessionEstablishmentAtM11dTest {
         assertEquals(listOf<Pair<String?, String?>>("mds-9" to "ACTIVE"), listener.created)
     }
 
+    // TS 26.510 clause 5.4.2.1: "An external service identifier shall be provided as input parameter to the API method." and table 11.2.2.1-1: "serviceId |
+    // string | M | The external service identifier (see table 8.2.3.1-1) of the Provisioning Session that this media delivery session pertains to." A call
+    // with the external service identifier alone is a complete request: the message cites it, and nothing optional is invented for the other parameters
+    @Test
+    fun case_b6f128a820b8_theExternalServiceIdentifierAloneIsACompleteRequestToCreateAMediaDeliverySession() {
+        adapter.createMediaDeliverySession("urn:example:service:42")
+        val request = harness.sent(SessionHandlerMessageTypes.CREATE_MEDIA_DELIVERY_SESSION).single()
+        assertEquals("urn:example:service:42", request.getString(Keys.SERVICE_ID))
+        listOf(Keys.CONTENT_ID, Keys.ENTRY_POINT, Keys.DOMAIN_NAMES, Keys.ACCESS_TOKEN, Keys.SERVICE_ACCESS_INFORMATION).forEach {
+            assertTrue("$it is optional and was not given", !request.containsKey(it))
+        }
+    }
+
+    // TS 26.510 clause 11.2.2.2: "The destroyMediaDeliverySession() method is used to end the media delivery session and release the allocated resources
+    // by the Media Session Handler." and clause 5.4.2.1: "The Media-aware Application or Media Access Function may explicitly terminate media session handling
+    // of the media delivery session by invoking an appropriate API method on the Media Session Handler at reference point M6 or M11, respectively, citing
+    // the target media delivery session identifier as input parameter." The Media Session Handler is told which session ends
+    @Test
+    fun case_0df981200ae8_theMediaDeliverySessionThatEndsIsCitedInTheRequestToTheMediaSessionHandler() {
+        adapter.destroyMediaDeliverySession("mds-9")
+        adapter.destroyMediaDeliverySession("mds-10")
+        val requests = harness.sent(SessionHandlerMessageTypes.DESTROY_MEDIA_DELIVERY_SESSION)
+        assertEquals(listOf("mds-9", "mds-10"), requests.map { it.getString(Keys.MEDIA_DELIVERY_SESSION_IDENTIFIER) })
+        assertTrue(requests.all { it.getString(Keys.CLIENT_INSTANCE_ID) != null })
+    }
+
+    // TS 26.510 clause 5.4.2.2: "A UE entity may use the implicit service launch mechanism specified in clause 6 to initiate media session handling of a new
+    // media delivery session." The Media Stream Handler hands the 3GPP Service URL to the Media Session Handler by message, and its status (TS 26.512
+    // clause 4.8.3.4) reaches the listener of the application, or it gives the intent that the URL handler of the Media Session Handler launches by: the
+    // URL, the package of the Media Session Handler and the Messenger of this instance. No media delivery session identifier is returned for the launch
+    @Test
+    fun case_344a4b858e09_aThreeGppServiceUrlIsHandedToTheMediaSessionHandlerByMessageOrByIntentToLaunchTheSession() {
+        val statuses = ArrayList<Int>()
+        val listener = object : GeneralSessionListener {
+            override fun onMediaDeliverySessionCreated(mediaDeliverySessionIdentifier: String?, sessionHandlingState: String?) {}
+            override fun onSessionStatus(mediaDeliverySessionIdentifier: String?, contentIdentifier: String?, sessionHandlingState: String?) {}
+            override fun onServiceUrlLaunched(httpStatus: Int) {
+                statuses.add(httpStatus)
+            }
+
+            override fun onNotification(event: String, payload: Bundle) {}
+        }
+        adapter.generalSessionListener = listener
+        val serviceUrl = "https://launch.3gppservices.org/ms/svc-1"
+        adapter.launchServiceUrl(serviceUrl)
+        assertEquals(serviceUrl, harness.sent(SessionHandlerMessageTypes.LAUNCH_SERVICE_URL).single().getString(Keys.SERVICE_URL))
+        harness.send(SessionHandlerMessageTypes.LAUNCH_SERVICE_URL_REPLY, Bundle().apply { putInt(Keys.HTTP_RESPONSE_CODE, 200) })
+        assertEquals(listOf(200), statuses)
+
+        val intent = adapter.serviceUrlIntent(serviceUrl)
+        assertEquals(android.content.Intent.ACTION_VIEW, intent.action)
+        assertEquals(serviceUrl, intent.data.toString())
+        assertEquals(com.fivegmag.a5gmsmediastreamhandler.service.MediaSessionHandlerPackage.STANDALONE_PACKAGE, intent.`package`)
+        assertNotNull(intent.getParcelableExtra<android.os.Messenger>(Keys.LAUNCH_CLIENT_MESSENGER))
+    }
+
     // The same request for a service of the service list of the application: the Media Session Handler is given the entry and starts the session for it
     @Test
     fun case_c5037684387e_theServiceListEntryThatTheApplicationChoseIsGivenToTheMediaSessionHandler() {
