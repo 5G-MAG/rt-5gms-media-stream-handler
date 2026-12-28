@@ -62,8 +62,9 @@ class VrMetricsReportTest {
     }
 
     // clause 9.3.4: the information is logged at the start of the session; what the platform gives is reported and what it does not is 0
+    // TS 26.510 clause 5.6.3 and TS 26.512 clause 4.9.2: for virtual reality media the format of the report is the one of clause 9.4 of TS 26.118 (the schema of its clause 9.4.3), as validated here
     @Test
-    fun theVrSchemeWithoutTermsReportsTheDeviceInformationInAReportOfTheExtendedType() {
+    fun case_2fbc813f8d71_0945e49b7f67_theVrSchemeWithoutTermsReportsTheDeviceInformationInAReportOfTheExtendedType() {
         val xml = report(request(MetricReportingSchemes.THREE_GPP_VR_METRIC_REPORTING))
         assertTrue(xml, xml.contains("xmlns:vr=\"urn:3gpp:metadata:2020:VR:metrics\""))
         assertTrue(xml, xml.contains("xsi:type=\"vr:VrQoeReportType\""))
@@ -100,8 +101,9 @@ class VrMetricsReportTest {
     }
 
     // clause 9.4.1: a manifest lists the metrics of clause 9.3 with those of TS 26.247, under the scheme QM10; the report carries both
+    // TS 26.512 clause 4.9.2: the report of the ordinary metrics (clause 10.6 of TS 26.247) is the base of the extended report of the virtual reality metrics (clause 9.4 of TS 26.118)
     @Test
-    fun aQm10ConfigurationThatListsAVrMetricGetsTheExtendedReportWithTheOrdinaryMetric() {
+    fun case_2fbc813f8d71_0945e49b7f67_aQm10ConfigurationThatListsAVrMetricGetsTheExtendedReportWithTheOrdinaryMetric() {
         every { adapter.getBufferLength() } returns 4000L
         val xml = report(request(MetricReportingSchemes.THREE_GPP_DASH_METRIC_REPORTING, Metrics.BUFFER_LEVEL, VrMetrics.VR_DEVICE_INFORMATION))
         assertTrue(xml, xml.contains("xsi:type=\"vr:VrQoeReportType\""))

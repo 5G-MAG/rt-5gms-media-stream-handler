@@ -11,22 +11,25 @@ class ReportingClientIdStoreTest {
     private var made = 0
     private fun store() = ReportingClientIdStore({ stored }, { stored = it }, { "id-" + (++made) })
 
+    // TS 26.512 clause 11.4.3.2 (and TS 26.510 clause 5.3.5.2): without a GPSI the client identifier is a stable string; it is made once and kept, so that the next media delivery session and the next start have the same one
     @Test
-    fun theIdentifierIsMadeOnceAndKept() {
+    fun case_2250a3f4ae0c_theIdentifierIsMadeOnceAndKept() {
         assertEquals("id-1", store().get())
         assertEquals("id-1", store().get())
         assertEquals(1, made)
     }
 
+    // TS 26.512 clause 11.4.3.2 (and TS 26.510 clause 5.3.5.2): without a GPSI the client identifier is a stable string; it is made once and kept, so that the next media delivery session and the next start have the same one
     @Test
-    fun aKeptIdentifierIsUsedByANewInstance() {
+    fun case_2250a3f4ae0c_aKeptIdentifierIsUsedByANewInstance() {
         stored = "kept"
         assertEquals("kept", store().get())
         assertEquals(0, made)
     }
 
+    // TS 26.512 clause 11.4.3.2 (and TS 26.510 clause 5.3.5.2): without a GPSI the client identifier is a stable string; it is made once and kept, so that the next media delivery session and the next start have the same one
     @Test
-    fun anEmptyKeptValueIsReplaced() {
+    fun case_2250a3f4ae0c_anEmptyKeptValueIsReplaced() {
         stored = ""
         assertEquals("id-1", store().get())
         assertEquals("id-1", stored)

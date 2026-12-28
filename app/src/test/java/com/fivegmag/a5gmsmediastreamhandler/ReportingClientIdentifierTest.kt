@@ -135,4 +135,35 @@ class ReportingClientIdentifierTest {
         assertEquals(response.metricsString, "41791234567", clientId)
         assertEquals(clientIdOf(harness), clientId)
     }
+
+    // the QoE report that the Media Stream Handler gives the Media Session Handler for a configuration of the scheme, and the clientID attribute of its ReceptionReport
+    private fun qoeReportClientId(harness: MediaSessionHandlerHarness, scheme: String): String {
+        harness.withPlayer()
+        val request = QoeMetricsRequest(scheme, 1, 5, ArrayList(), "qoe-1")
+        val playback = PlaybackRequest(ArrayList(), ConsumptionRequest(), arrayListOf(request), "stream-1", "mds-1")
+        harness.attached("http://5gmsd.example/live/manifest.mpd")
+        harness.send(SessionHandlerMessageTypes.TRIGGER_PLAYBACK, Bundle().apply { putParcelable("playbackRequest", playback) })
+        harness.send(SessionHandlerMessageTypes.GET_QOE_METRICS_REPORT, Bundle().apply { putParcelable("qoeMetricsRequest", request) })
+        val response = harness.sent(SessionHandlerMessageTypes.REPORT_QOE_METRICS).single().apply { classLoader = QoeMetricsResponse::class.java.classLoader }
+            .getParcelable<QoeMetricsResponse>("qoeMetricsResponse")!!
+        return Regex("""clientID="([^"]*)"""").find(response.metricsString)?.groupValues?.get(1) ?: throw AssertionError("no clientID in " + response.metricsString)
+    }
+
+    // TS 26.512 clause 11.4.3.2: the ReceptionReport@clientID attribute is populated with a GPSI "if present and available to the Media Session Handler. Otherwise, this
+    // attribute should be represented by a stable and globally unique string." Without a phone number (no permission to read it) the attribute of the QoE report of both
+    // schemes is a random UUID; it is stable (the application that is started again has the same one, and the consumption report carries it too) and an installation
+    // that has stored nothing has another one
+    @Test
+    fun case_2250a3f4ae0c_withoutAGpsiTheClientIdOfTheQoeReportIsAStableAndGloballyUniqueString() {
+        simWithPhoneNumber("+41 79 123 45 67", permitted = false)
+        for (scheme in listOf(MetricReportingSchemes.THREE_GPP_DASH_METRIC_REPORTING, MetricReportingSchemes.THREE_GPP_VR_METRIC_REPORTING)) {
+            application.getSharedPreferences("5gms-media-stream-handler", Context.MODE_PRIVATE).edit().clear().commit()
+            val first = qoeReportClientId(mediaStreamHandler(), scheme)
+            assertEquals(scheme, java.util.UUID.fromString(first).toString(), first)
+            assertEquals("stable: the same string when the application is started again", first, qoeReportClientId(mediaStreamHandler(), scheme))
+            assertEquals("the consumption report of the same installation has it too", first, consumptionReport(mediaStreamHandler()).get("reportingClientId").asText())
+            application.getSharedPreferences("5gms-media-stream-handler", Context.MODE_PRIVATE).edit().clear().commit()
+            assertNotEquals("globally unique: another installation has another string", first, qoeReportClientId(mediaStreamHandler(), scheme))
+        }
+    }
 }

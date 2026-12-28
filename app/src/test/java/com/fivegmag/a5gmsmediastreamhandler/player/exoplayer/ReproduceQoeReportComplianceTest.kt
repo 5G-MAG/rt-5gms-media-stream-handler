@@ -31,8 +31,9 @@ class ReproduceQoeReportComplianceTest {
     }
 
 
+    // TS 26.510 clause 5.6.3 and TS 26.512 clause 4.9.2: the metrics that the Media Stream Handler returns use the format of clause 10.6 of TS 26.247 (the document format of its clause 10.6.2 is the schema)
     @Test
-    fun `report complies with Rel-19 XSD schema`() {
+    fun case_2fbc813f8d71_0945e49b7f67_theReportOfAFullPlaybackSessionCompliesWithTheSchemaOfTheQoeReport() {
         val request = mockk<QoeMetricsRequest>(relaxed = true)
         every { request.metrics } returns ArrayList()
         every { request.reportingInterval } returns 5000L

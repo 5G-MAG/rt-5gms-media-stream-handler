@@ -41,8 +41,9 @@ class ServiceDescriptionSelectionTest {
         assertEquals(listOf(entry1, entry2), effective(listOf(entry1, entry2)))
     }
 
+    // TS 26.512 clause 13.2.3.3: the application may select a Service Description instance (serviceDescriptionId of the Media Player configuration, clause 13.2.4); the one it selects is the one that applies
     @Test
-    fun serviceDescriptionIdSelectsOneDescriptionOfTheManifest() {
+    fun case_0d5ff4da6c71_serviceDescriptionIdSelectsOneDescriptionOfTheManifest() {
         assertEquals(listOf(entry2), effective(listOf(entry1, entry2), selected = 2L))
         // an id that no description has selects nothing: the descriptions of the manifest stay
         assertEquals(listOf(entry1, entry2), effective(listOf(entry1, entry2), selected = 9L))
@@ -50,8 +51,9 @@ class ServiceDescriptionSelectionTest {
         assertEquals(emptyList<ClientDataReportingEntry>(), effective(listOf(entry1), selected = 2L))
     }
 
+    // TS 26.512 clause 13.2.3.3: additional Service Description parameters may be configured by the application through M7d (serviceDescriptions[], clause 13.2.4); they are applied to the description of the manifest that has the same id
     @Test
-    fun case_b090cf0b5223_aDescriptionWithTheIdOfOneOfTheManifestModifiesItAndTheGivenValuesTakePrecedence() {
+    fun case_b090cf0b5223_0d5ff4da6c71_aDescriptionWithTheIdOfOneOfTheManifestModifiesItAndTheGivenValuesTakePrecedence() {
         val settings = ServiceDescriptionSettings(
             1L,
             ClientDataReportingSettings(listOf("dist2"), listOf(0L, 1L)),

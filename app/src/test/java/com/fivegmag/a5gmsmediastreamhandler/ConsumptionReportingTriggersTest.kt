@@ -89,8 +89,9 @@ class ConsumptionReportingTriggersTest {
 
     // "- At the end of consumption of a media item in a media delivery session." (TS 26.510 clause 5.3.6.1) The media item ends when the player
     // reaches the end of the media; the report of that moment is the final report, whose last unit "describes the last media consumed"
+    // TS 26.501 clause 5.10.3, step 18: the Media Session Handler may send final consumption reports to the 5GMSd AF; the report of the end of the media is the one that the Media Stream Handler gives it for that (the same final report as step 15 of clause 5.6.1)
     @Test
-    fun case_0ba9937733cb_bf56ef14b121_e3f56402fdb6_8d8afb58bfcf_aReportIsSentWhenTheMediaEndsAndItsLastUnitIsTheLastMediaConsumed() {
+    fun case_0ba9937733cb_bf56ef14b121_e3f56402fdb6_8d8afb58bfcf_6c14ca53a75c_aReportIsSentWhenTheMediaEndsAndItsLastUnitIsTheLastMediaConsumed() {
         startPlayback()
         representationSelected("v1")
         playerState(PlayerStates.PLAYING)
@@ -104,8 +105,9 @@ class ConsumptionReportingTriggersTest {
 
     // "Stop of 5GMS consumption of a Downlink Streaming session" (TS 26.501 clause 5.6.3): the player that is stopped after it played ends the
     // consumption (the state IDLE), and a player that never played has no consumption to report
+    // TS 26.501 clause 5.10.3, step 18: the final consumption report is given to the Media Session Handler when the player is stopped after it played
     @Test
-    fun case_38dc0eb3176f_e3f56402fdb6_8d8afb58bfcf_theStopOfThePlayerAfterItPlayedSendsAReportAndAPlayerThatNeverPlayedSendsNone() {
+    fun case_38dc0eb3176f_e3f56402fdb6_8d8afb58bfcf_6c14ca53a75c_theStopOfThePlayerAfterItPlayedSendsAReportAndAPlayerThatNeverPlayedSendsNone() {
         startPlayback()
         representationSelected("v1")
         playerState(PlayerStates.IDLE)

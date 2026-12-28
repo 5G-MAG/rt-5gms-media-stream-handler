@@ -8,6 +8,7 @@ import com.fivegmag.a5gmscommonlibrary.helpers.MetricReportingSchemes
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerBundleKeys
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerMessageTypes
 import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsRequest
+import com.fivegmag.a5gmscommonlibrary.qoeMetricsReporting.QoeMetricsResponse
 import com.fivegmag.a5gmscommonlibrary.session.PlaybackRequest
 import com.fivegmag.a5gmsmediastreamhandler.controller.IConsumptionReportingController
 import com.fivegmag.a5gmsmediastreamhandler.controller.IQoEMetricsReportingController
@@ -20,6 +21,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.greenrobot.eventbus.EventBus
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -98,5 +100,28 @@ class MetricsCollectionJobTest {
         handler.getIncomingMessenger().send(destroyMessage("c1"))
         shadowOf(Looper.getMainLooper()).idle()
         verify(exactly = 1) { qoe.handleDestroyMetricsCollectionJob(any()) }
+    }
+
+    private fun reportMessage(request: QoeMetricsRequest): Message {
+        val message = Message.obtain(null, SessionHandlerMessageTypes.GET_QOE_METRICS_REPORT)
+        message.data = Bundle().also { it.putParcelable("qoeMetricsRequest", request) }
+        return message
+    }
+
+    // TS 26.510 clause 5.6.3 (the job of the Media Access Function) and TS 26.512 clause 4.9.2 (the job of the Media Player): "shall return a reference to the created job, which
+    // the Media Session Handler shall use in all subsequent actions related to this job". In the Media Stream Handler the reference of a job is the identifier of its
+    // metrics reporting configuration (implementation choice, the specification is silent on the form of the reference): the Media Session Handler cites it when it asks for
+    // the report of one job, which reaches that job only, and every report that a job makes returns the reference, so that the Media Session Handler relates it to the job
+    @Test
+    fun case_40b6674beeb3_a263446dba35_eachJobIsAddressedByItsReferenceAndTheReportsOfAJobReturnIt() {
+        val reports = ArrayList<Bundle>()
+        every { outgoing.sendMessageByTypeAndBundle(SessionHandlerMessageTypes.REPORT_QOE_METRICS, any()) } answers { reports.add(secondArg()); Unit }
+        fun referenceOf(bundle: Bundle): String = bundle.getParcelable<QoeMetricsResponse>("qoeMetricsResponse")!!.metricsReportingConfigurationId!!
+        startPlayback(requestOf("c1"), requestOf("c2"))
+        controller.handleGetQoeMetricsReport(reportMessage(requestOf("c2")))
+        assertEquals(listOf("c2"), reports.map { referenceOf(it) })
+        reports.clear()
+        controller.triggerQoeMetricsReports()
+        assertEquals(listOf("c1", "c2"), reports.map { referenceOf(it) }.sorted())
     }
 }
