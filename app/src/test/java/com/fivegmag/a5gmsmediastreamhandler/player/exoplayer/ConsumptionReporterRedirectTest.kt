@@ -45,7 +45,7 @@ class ConsumptionReporterRedirectTest {
 
     // TS 26.512 V19.3.0 clause 11.3.3.1: the URL retrieved at M4d after following any HTTP redirects
     @Test
-    fun theMediaPlayerEntryIsTheManifestUrlAfterRedirects() {
+    fun case_d1c785df8906_theMediaPlayerEntryIsTheManifestUrlAfterRedirects() {
         loaded(C.DATA_TYPE_MANIFEST, "https://as.example/dyn/live.mpd")
         assertTrue(entry().contains("\"mediaPlayerEntry\":\"https://as.example/dyn/live.mpd\""))
     }

@@ -56,19 +56,37 @@ class ConsumptionReporterEndpointTest {
     private fun representationSelected(id: String) =
         bus.post(DownstreamFormatChangedEvent(mockk<AnalyticsListener.EventTime>(relaxed = true), MediaLoadData(1, 2, format(id), 0, null, 0L, 0L)))
 
-    private fun units(): List<JsonNode> =
-        ObjectMapper().readTree(reporter.getConsumptionReport("client", ConsumptionRequest(accessReporting = true))).get("consumptionReportingUnits").toList()
+    private fun units(request: ConsumptionRequest = ConsumptionRequest(accessReporting = true)): List<JsonNode> =
+        ObjectMapper().readTree(reporter.getConsumptionReport("client", request)).get("consumptionReportingUnits").toList()
 
     private fun unit(mediaConsumed: String) = units().first { it.get("mediaConsumed").asText() == mediaConsumed }
 
     @Test
-    fun aUnitHasTheServerEndpointOfTheLastLoadAndTheClientEndpointWithTheSamePort() {
+    fun case_e35917ef9970_2060189b1700_3eef0f31a849_aUnitHasTheServerEndpointOfTheLastLoadAndTheClientEndpointWithTheSamePort() {
         load("http://10.0.0.1:8080/video/seg-1.m4s")
         representationSelected("1")
         val u = unit("movie|1")
         assertEquals("10.0.0.1", u.get("serverEndpointAddress").get("domainName").asText())
         assertEquals(listOf(8080), u.get("serverEndpointAddress").get("portNumbers").map { it.asInt() })
         assertEquals(listOf(8080), u.get("clientEndpointAddress").get("portNumbers").map { it.asInt() })
+    }
+
+    // Table 9.6.3.2-1: serverEndpointAddress and clientEndpointAddress are "Present only if access reporting is enabled in the Consumption Reporting
+    // Configuration." and accessReporting (table 8.12.3.1-1): "If omitted, access network change reporting is disabled." A report that is asked for without
+    // access reporting, or with the default of the request, leaves out both endpoints of a unit that has a known server, and with it has both
+    @Test
+    fun case_2060189b1700_3eef0f31a849_theEndpointsAreInTheReportOnlyWhenAccessReportingIsEnabled() {
+        load("http://10.0.0.1:8080/video/seg-1.m4s")
+        representationSelected("1")
+        for (request in listOf(ConsumptionRequest(), ConsumptionRequest(accessReporting = false), ConsumptionRequest(accessReporting = false, locationReporting = true))) {
+            val u = units(request).single()
+            assertFalse("server endpoint with $request", u.has("serverEndpointAddress"))
+            assertFalse("client endpoint with $request", u.has("clientEndpointAddress"))
+            assertEquals("movie|1", u.get("mediaConsumed").asText())
+        }
+        val u = units(ConsumptionRequest(accessReporting = true)).single()
+        assertEquals("10.0.0.1", u.get("serverEndpointAddress").get("domainName").asText())
+        assertTrue(u.has("clientEndpointAddress"))
     }
 
     @Test

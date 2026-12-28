@@ -60,7 +60,7 @@ class ConsumptionReportingAccessNetworkTest {
     private fun units(report: JsonNode): List<JsonNode> = report.get("consumptionReportingUnits").toList()
 
     @Test
-    fun aNewSliceStartsANewUnitThatCarriesIt() {
+    fun case_0f1883a0b694_25639131d7b3_aNewSliceStartsANewUnitThatCarriesIt() {
         start(accessReporting = true)
         bus.post(AccessNetworkIdentityEvent(Snssai(1, "00007B"), "internet"))
         assertEquals(1, reports.size)
@@ -74,7 +74,7 @@ class ConsumptionReportingAccessNetworkTest {
     }
 
     @Test
-    fun aChangeOfTheDataNetworkAloneStartsANewUnit() {
+    fun case_0f1883a0b694_25639131d7b3_aChangeOfTheDataNetworkAloneStartsANewUnit() {
         start(accessReporting = true)
         bus.post(AccessNetworkIdentityEvent(null, "internet"))
         bus.post(AccessNetworkIdentityEvent(null, "ims"))
@@ -94,7 +94,7 @@ class ConsumptionReportingAccessNetworkTest {
     }
 
     @Test
-    fun withoutAccessReportingNoUnitStartsAndNoReportIsSent() {
+    fun case_2a81662dde94_0f1883a0b694_withoutAccessReportingNoUnitStartsAndNoReportIsSent() {
         start(accessReporting = false)
         bus.post(AccessNetworkIdentityEvent(Snssai(1), "internet"))
         verify(exactly = 0) { outgoing.sendMessageByTypeAndBundle(SessionHandlerMessageTypes.CONSUMPTION_REPORT, any()) }

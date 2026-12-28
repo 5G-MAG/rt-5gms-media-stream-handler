@@ -62,7 +62,7 @@ class ConsumptionReporterLocationTest {
     }
 
     @Test
-    fun aMoveToAnotherCellIsAChangeAndIsAddedAfterTheOlderLocation() {
+    fun case_5ef53bd644b9_aMoveToAnotherCellIsAChangeAndIsAddedAfterTheOlderLocation() {
         selected("v1", "video/mp4")
         reporter.onLocationsUpdated(listOf(cellA))
         reporter.onLocationsUpdated(listOf(cellB))

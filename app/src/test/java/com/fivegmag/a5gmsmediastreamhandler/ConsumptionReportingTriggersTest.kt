@@ -1,5 +1,7 @@
 package com.fivegmag.a5gmsmediastreamhandler
 
+import android.content.Context
+import android.net.ConnectivityManager
 import android.os.Bundle
 import android.telephony.CellIdentityNr
 import android.telephony.CellInfo
@@ -26,6 +28,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.annotation.Config
 
 /**
@@ -46,9 +51,9 @@ class ConsumptionReportingTriggersTest {
     @After
     fun tearDown() = harness.stop()
 
-    private fun startPlayback(locationReporting: Boolean = false, mediaAttached: Boolean = true) {
+    private fun startPlayback(locationReporting: Boolean = false, mediaAttached: Boolean = true, accessReporting: Boolean = false) {
         if (mediaAttached) harness.attached("http://5gmsd.example/live/manifest.mpd")
-        val request = PlaybackRequest(ArrayList(), ConsumptionRequest(locationReporting = locationReporting), ArrayList(), "stream-1", "mds-1")
+        val request = PlaybackRequest(ArrayList(), ConsumptionRequest(accessReporting = accessReporting, locationReporting = locationReporting), ArrayList(), "stream-1", "mds-1")
         harness.send(SessionHandlerMessageTypes.TRIGGER_PLAYBACK, Bundle().apply { putParcelable("playbackRequest", request) })
     }
 
@@ -85,7 +90,7 @@ class ConsumptionReportingTriggersTest {
     // "- At the end of consumption of a media item in a media delivery session." (TS 26.510 clause 5.3.6.1) The media item ends when the player
     // reaches the end of the media; the report of that moment is the final report, whose last unit "describes the last media consumed"
     @Test
-    fun case_0ba9937733cb_bf56ef14b121_aReportIsSentWhenTheMediaEndsAndItsLastUnitIsTheLastMediaConsumed() {
+    fun case_0ba9937733cb_bf56ef14b121_e3f56402fdb6_8d8afb58bfcf_aReportIsSentWhenTheMediaEndsAndItsLastUnitIsTheLastMediaConsumed() {
         startPlayback()
         representationSelected("v1")
         playerState(PlayerStates.PLAYING)
@@ -100,7 +105,7 @@ class ConsumptionReportingTriggersTest {
     // "Stop of 5GMS consumption of a Downlink Streaming session" (TS 26.501 clause 5.6.3): the player that is stopped after it played ends the
     // consumption (the state IDLE), and a player that never played has no consumption to report
     @Test
-    fun case_38dc0eb3176f_theStopOfThePlayerAfterItPlayedSendsAReportAndAPlayerThatNeverPlayedSendsNone() {
+    fun case_38dc0eb3176f_e3f56402fdb6_8d8afb58bfcf_theStopOfThePlayerAfterItPlayedSendsAReportAndAPlayerThatNeverPlayedSendsNone() {
         startPlayback()
         representationSelected("v1")
         playerState(PlayerStates.IDLE)
@@ -188,5 +193,42 @@ class ConsumptionReportingTriggersTest {
         bus.post(CellInfoUpdatedEvent(mutableListOf(cell(1000))))
         bus.post(CellInfoUpdatedEvent(mutableListOf(cell(1001))))
         assertTrue(reports().isEmpty())
+    }
+
+    // the platform tells the Media Stream Handler that the default network of the UE is another one: what the connectivity service of Android does
+    private fun defaultNetworkBecomes(networkId: Int) {
+        val connectivity = RuntimeEnvironment.getApplication().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        shadowOf(connectivity).networkCallbacks.forEach { it.onAvailable(ShadowNetwork.newInstance(networkId)) }
+    }
+
+    // "- On detecting a change of access network during a media delivery session, if the accessReporting property in the Client Consumption Reporting
+    // Configuration is set to true." and "A new consumption reporting unit shall be created when the media consumed changes or (if provisioned in the
+    // consumption reporting configuration per clause 4.3.8) when the network used to access media at reference point M4d changes" (TS 26.510 clause
+    // 5.3.6.1). The UE moves to another network while it consumes the media: the unit on the old network ends, a new unit for the same media starts,
+    // and the report is sent at once with both; the first network that the platform reports is no change
+    @Test
+    fun case_0f1883a0b694_2a81662dde94_aChangeOfTheNetworkEndsTheUnitStartsANewOneAndSendsAReportAtOnceWhenAccessReportingIsEnabled() {
+        startPlayback(accessReporting = true)
+        representationSelected("v1")
+        defaultNetworkBecomes(100)
+        assertTrue("the first network is no change", reports().isEmpty())
+        defaultNetworkBecomes(101)
+        val units = units(reports().single())
+        assertEquals(listOf("v1", "v1"), units.map { it.get("mediaConsumed").asText() })
+        assertTrue(units[0].get("startTime").asText() <= units[1].get("startTime").asText())
+        defaultNetworkBecomes(101)
+        assertEquals("the same network again is no change", 1, reports().size)
+    }
+
+    // accessReporting is false or omitted: the access network change is not reported, and no unit starts for it
+    @Test
+    fun case_0f1883a0b694_2a81662dde94_aChangeOfTheNetworkSendsNothingAndStartsNoUnitWhenAccessReportingIsNotEnabled() {
+        startPlayback(accessReporting = false)
+        representationSelected("v1")
+        defaultNetworkBecomes(100)
+        defaultNetworkBecomes(101)
+        assertTrue(reports().isEmpty())
+        askForReport()
+        assertEquals(listOf("v1"), units(reports().single()).map { it.get("mediaConsumed").asText() })
     }
 }

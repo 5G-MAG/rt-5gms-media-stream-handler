@@ -51,7 +51,7 @@ class ConsumptionReporterRepeatTest {
     }
 
     @Test
-    fun theUnitBeingConsumedIsRepeatedWithTheSameStartTime() {
+    fun case_947d6e361cd1_theUnitBeingConsumedIsRepeatedWithTheSameStartTime() {
         selected("v1")
         val first = sendReport()
         val second = sendReport()
@@ -61,7 +61,7 @@ class ConsumptionReporterRepeatTest {
     }
 
     @Test
-    fun aUnitThatEndedIsReportedOnceAndTheNewOneContinues() {
+    fun case_947d6e361cd1_aUnitThatEndedIsReportedOnceAndTheNewOneContinues() {
         selected("v1")
         sendReport()
         selected("v2")

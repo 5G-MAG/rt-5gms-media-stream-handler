@@ -98,14 +98,14 @@ class ConsumptionReportRedirectRealPlayerTest {
     // pointing to the MPD resource) that was retrieved at reference point M4d after following any HTTP redirects." The 5GMSd AS answers the request of the
     // entry point with a redirect; the player follows it and the report has the URL that it was redirected to
     @Test
-    fun case_1112377d2dd5_theMediaPlayerEntryOfAReportIsTheUrlThatWasRetrievedAfterFollowingTheHttpRedirect() {
+    fun case_1112377d2dd5_d1c785df8906_theMediaPlayerEntryOfAReportIsTheUrlThatWasRetrievedAfterFollowingTheHttpRedirect() {
         assertEquals(server.url("/dyn/manifest.mpd").toString(), consumptionReportAfterPlaying("/manifest.mpd"))
         assertEquals(listOf("/manifest.mpd", "/dyn/manifest.mpd"), requests.map { it.path }.take(2))
     }
 
     // without a redirect the URL that was retrieved is the one of the entry point
     @Test
-    fun case_1112377d2dd5_theMediaPlayerEntryOfAReportWithoutARedirectIsTheUrlOfTheEntryPoint() {
+    fun case_1112377d2dd5_d1c785df8906_theMediaPlayerEntryOfAReportWithoutARedirectIsTheUrlOfTheEntryPoint() {
         assertEquals(server.url("/plain/manifest.mpd").toString(), consumptionReportAfterPlaying("/plain/manifest.mpd"))
     }
 }

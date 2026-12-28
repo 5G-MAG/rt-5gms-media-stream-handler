@@ -44,14 +44,14 @@ class ConsumptionReporterMediaConsumedTest {
 
     // TS 26.512 V19.3.0 clause 11.3.3.2: content identifier and Representation@id, in that order, with a single "|"
     @Test
-    fun theContentIdentifierAndTheRepresentationIdAreJoinedWithAPipe() {
+    fun case_ef3ee58c58a4_e3cc32a67f71_theContentIdentifierAndTheRepresentationIdAreJoinedWithAPipe() {
         every { adapter.getContentIdentifier() } returns "movie-42"
         representationSelected("video-1080")
         assertEquals(listOf("movie-42|video-1080"), mediaConsumed())
     }
 
     @Test
-    fun withoutAContentIdentifierOnlyTheRepresentationIdIsGiven() {
+    fun case_e3cc32a67f71_withoutAContentIdentifierOnlyTheRepresentationIdIsGiven() {
         every { adapter.getContentIdentifier() } returns null
         representationSelected("video-1080")
         assertEquals(listOf("video-1080"), mediaConsumed())
