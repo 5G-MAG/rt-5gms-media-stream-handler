@@ -183,7 +183,7 @@ class M4dMediaRequestsTest {
     // Hosting function on the 5GMSd AS via reference point M4d." The manifest that the Content Hosting function returns carries the Content Protection
     // Information of its video Adaptation Set (the common encryption scheme and the ClearKey system); it is read and reaches the Media Player
     @Test
-    fun case_1b5704aaf8e2_theManifestWithTheContentProtectionInformationIsRequestedAtM4dAndReadByThePlayer() {
+    fun case_1b5704aaf8e2_ec285da376ff_theManifestWithTheContentProtectionInformationIsRequestedAtM4dAndReadByThePlayer() {
         triggerPlayback { playbackRequest() }
         val player = exoPlayer()
         waitFor("read the manifest") { player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO } }
@@ -201,7 +201,7 @@ class M4dMediaRequestsTest {
     // reference point M4d and includes configured client data in the request according to the configuration obtained in step 4 above." (step 5a) After the playback request the player
     // requests the media of the manifest from the same Content Hosting function and puts the configured client data in the requests
     @Test
-    fun case_147bf51c595e_c7cc90cc007b_afterTheManifestThePlayerRequestsTheMediaFromTheContentHostingFunctionWithTheConfiguredClientData() {
+    fun case_147bf51c595e_c7cc90cc007b_1d9b260a9c4d_180eade926b2_afterTheManifestThePlayerRequestsTheMediaFromTheContentHostingFunctionWithTheConfiguredClientData() {
         triggerPlayback { playbackRequest(schemes = listOf(cmcd(CmcdSchemes.SESSION)), contentId = "movie-42") }
         val media = mediaRequests(2)
         for (request in media) {

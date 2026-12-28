@@ -3,6 +3,7 @@ package com.fivegmag.a5gmsmediastreamhandler.player.exoplayer
 import android.os.Bundle
 import android.os.Looper
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
@@ -59,6 +60,8 @@ class MediaPlayerMethodsRealPlayerTest {
   </Period>
 </MPD>"""
 
+    private val playlist = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:2.0,\nseg1.ts\n#EXT-X-ENDLIST\n"
+
     private val subtitles = """<?xml version="1.0"?><tt xmlns="http://www.w3.org/ns/ttml" xml:lang="en"><body><div><p begin="0s" end="1s">M7d</p></div></body></tt>"""
 
     init {
@@ -69,6 +72,8 @@ class MediaPlayerMethodsRealPlayerTest {
                     request.path!!.startsWith("/manifest.mpd") -> MockResponse().setBody(manifest).setHeader("Content-Type", "application/dash+xml")
                     request.path!!.startsWith("/subs/") -> MockResponse().setBody(subtitles).setHeader("Content-Type", "application/ttml+xml")
                     request.path!!.startsWith("/clip.mp4") -> MockResponse().setBody("not a container").setHeader("Content-Type", "video/mp4")
+                    request.path!! == "/playlist.m3u8" -> MockResponse().setBody(playlist).setHeader("Content-Type", "application/vnd.apple.mpegurl")
+                    request.path!! == "/seg1.ts" -> MockResponse().setBody("not a transport stream").setHeader("Content-Type", "video/mp2t")
                     else -> MockResponse().setResponseCode(404)
                 }
             }
@@ -122,7 +127,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // TS 26.512 clause 13.2.3.2: "This method is invoked to create a new Media Player instance." The instance exists, is INITIALIZED (table 13.2.3.1-1) and has
     // asked nothing of the 5GMSd AS yet
     @Test
-    fun case_a7baad4b4acd_initializeCreatesAMediaPlayerInstanceThatIsInitialized() {
+    fun case_a7baad4b4acd_8c3b1d2e2f13_initializeCreatesAMediaPlayerInstanceThatIsInitialized() {
         assertFalse(exoPlayer().isReleased)
         assertEquals(Player.STATE_IDLE, exoPlayer().playbackState)
         assertEquals(MediaPlayerStates.INITIALIZED, player.getMediaPlayerState())
@@ -134,7 +139,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // TS 26.512 clause 13.2.3.3: "The attachMPD() method is invoked on a Media Player instance to set a source URL to an MPD file or a previously downloaded and
     // parsed MPD." The source is the one of the player, the state is READY (table 13.2.3.1-1), and the manifest is requested when the streaming is initiated
     @Test
-    fun case_8ce60f8131a8_attachSetsTheSourceUrlAndTheMediaPlayerIsReady() {
+    fun case_8ce60f8131a8_6a4732733ca7_00465800f3d8_attachSetsTheSourceUrlAndTheMediaPlayerIsReady() {
         player.attach(manifestUrl, ContentTypes.DASH)
         assertEquals(manifestUrl, exoPlayer().currentMediaItem!!.localConfiguration!!.uri.toString())
         assertEquals(MediaPlayerStates.READY, player.getMediaPlayerState())
@@ -147,7 +152,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // method (see clause 13.2.3.3) in preparation for playing." and "An application may use this method to preload media into the player in order minimize the
     // start-up time." The manifest is requested and read, the state is PRELOADED, nothing is played, and playing does not ask for the manifest again
     @Test
-    fun case_988d8a7cd49b_8d22dec49a30_preloadBeginsStreamingTheMediaInPreparationAndDoesNotPlayIt() {
+    fun case_988d8a7cd49b_8d22dec49a30_d281a5bf14ff_preloadBeginsStreamingTheMediaInPreparationAndDoesNotPlayIt() {
         player.attach(manifestUrl, ContentTypes.DASH)
         player.preload()
         waitForTheManifestToBeRead()
@@ -165,7 +170,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // (see clause 13.2.3.3)." and "An application may use this method to initiate playback of media." The player is told to play, the state is PLAYING, and the
     // media of the manifest is requested
     @Test
-    fun case_14bcc4fc4bbc_22a2c4f26be3_playBeginsPlaybackOfTheAttachedMedia() {
+    fun case_14bcc4fc4bbc_22a2c4f26be3_96d77669d813_playBeginsPlaybackOfTheAttachedMedia() {
         player.attach(manifestUrl, ContentTypes.DASH)
         player.preload()
         showSubtitles()
@@ -180,7 +185,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // ("An application may use this method to play back media."), which names no behaviour of its own: what is proved is the pause. The player no longer
     // plays, the state is PAUSED, the media time stays where it was, and play() resumes from it
     @Test
-    fun case_3b410a2e7657_0ae4d18f669f_pauseStopsThePlaybackAndKeepsTheMediaTime() {
+    fun case_3b410a2e7657_0ae4d18f669f_9d5f16e5968b_pauseStopsThePlaybackAndKeepsTheMediaTime() {
         player.attach(manifestUrl, ContentTypes.DASH)
         player.preload()
         showSubtitles()
@@ -203,7 +208,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // milliseconds and the state after success is PLAYING (table 13.2.3.1-1). A media time that the presentation does not have is not accessible: the Media Session
     // Handler is notified of the error and the player stays where it was ("the following actions are not carried out")
     @Test
-    fun case_a5ba87dd2167_seekGoesToTheMediaTimeAndPlaysAndAnInaccessibleMediaTimeIsAnError() {
+    fun case_a5ba87dd2167_f4bb82dce9f9_seekGoesToTheMediaTimeAndPlaysAndAnInaccessibleMediaTimeIsAnError() {
         player.attach(manifestUrl, ContentTypes.DASH)
         player.preload()
         showSubtitles()
@@ -226,7 +231,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // PRELOADED, PLAYING and PAUSED the playback is terminated, the current MPD is removed and the Media Player is INITIALIZED (table 13.2.3.1-1); the instance
     // is not destroyed, and the attach of another presentation after the reset has the manifest requested again
     @Test
-    fun case_75db8a57a85f_f996ae40733f_ec3866f051c6_resetTerminatesThePlaybackAndRemovesTheMediaInAnyState() {
+    fun case_75db8a57a85f_f996ae40733f_ec3866f051c6_f5b2a75c521a_resetTerminatesThePlaybackAndRemovesTheMediaInAnyState() {
         val setups = listOf<Pair<String, () -> Unit>>(
             MediaPlayerStates.INITIALIZED to {},
             MediaPlayerStates.READY to { player.attach(manifestUrl, ContentTypes.DASH) },
@@ -273,7 +278,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // method to terminate the playback of any media clear and download related information." The player is released (it cannot be used again), the state is IDLE
     // (table 13.2.3.1-1), and "All open download requests are cancelled."
     @Test
-    fun case_8abc7e0f2519_af22b6325a49_ce3c3491653b_destroyReleasesThePlayerCancelsTheRequestsAndTheStateIsIdle() {
+    fun case_8abc7e0f2519_af22b6325a49_ce3c3491653b_4cf48bf55e51_destroyReleasesThePlayerCancelsTheRequestsAndTheStateIsIdle() {
         player.attach(manifestUrl, ContentTypes.DASH)
         player.preload()
         showSubtitles()
@@ -302,7 +307,7 @@ class MediaPlayerMethodsRealPlayerTest {
     // TS 26.512 clause 4.6.2: "The Media Player shall send an HTTP GET message to the 5GMSd AS including the URL of the Media Player Entry (3GP/MP4) resource."
     // The URL of an MP4 resource is given as the source with its content type (not DASH or HLS): it is requested with GET from the 5GMSd AS
     @Test
-    fun case_a0e0ca0c9c76_theUrlOfAnMp4MediaPlayerEntryIsRequestedWithHttpGet() {
+    fun case_a0e0ca0c9c76_f195fb6a795c_ece45ed53c82_71225eb442ae_theUrlOfAnMp4MediaPlayerEntryIsRequestedWithHttpGet() {
         player.attach(server.url("/clip.mp4").toString(), "video/mp4")
         player.preload()
         waitFor("request the resource") { requests.any { it.path == "/clip.mp4" } }
@@ -331,5 +336,102 @@ class MediaPlayerMethodsRealPlayerTest {
         assertEquals(listOf("mds-assigned"), errors.map { it.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER) })
         val sids = requests.filter { it.path!!.startsWith("/subs/") }.map { it.getHeader("CMCD-Session") }
         assertTrue(sids.toString(), sids.isNotEmpty() && sids.all { it == "sid=\"mds-assigned\"" })
+    }
+
+    // TS 26.512 clause 13.2.3.3: "An application may use this method to load an MPD and in order to prepare playback." The application loads the MPD with attach(): the MPD
+    // is the source of the player; it prepares playback with preload(), which has the player read that MPD, and play() then plays the media that the MPD lists
+    @Test
+    fun case_9d8ae772b468_anApplicationLoadsAnMpdWithAttachAndPreparesPlaybackWithIt() {
+        player.attach(manifestUrl, ContentTypes.DASH)
+        assertEquals(manifestUrl, exoPlayer().currentMediaItem!!.localConfiguration!!.uri.toString())
+        assertEquals(MimeTypes.APPLICATION_MPD, exoPlayer().currentMediaItem!!.localConfiguration!!.mimeType)
+        player.preload()
+        waitForTheManifestToBeRead()
+        assertEquals(MediaPlayerStates.PRELOADED, player.getMediaPlayerState())
+        assertEquals("the MPD that was loaded is the one that the player read", 1, manifestRequests())
+        showSubtitles()
+        player.play()
+        waitFor("request the media that the MPD lists") { mediaRequests() > 0 }
+        assertEquals(MediaPlayerStates.PLAYING, player.getMediaPlayerState())
+    }
+
+    private fun stateOfTheMediaPlayer() = player.getStatusInformation(StatusInformation.STATE)
+
+    // TS 26.512 clause 13.2.2: "State changes may happen based on:" "- Calls from application." The calls of the application at M7d change the state of the Media
+    // Player, which the application reads as the status information state, and the call of the Media Session Handler at M11d (the request to play) changes it as well
+    @Test
+    fun case_a23a991629e8_theStateOfTheMediaPlayerChangesWithTheCallsOfTheApplicationAndOfTheMediaSessionHandler() {
+        assertEquals(MediaPlayerStates.INITIALIZED, stateOfTheMediaPlayer())
+        player.attach(manifestUrl, ContentTypes.DASH)
+        assertEquals(MediaPlayerStates.READY, stateOfTheMediaPlayer())
+        player.preload()
+        assertEquals(MediaPlayerStates.PRELOADED, stateOfTheMediaPlayer())
+        player.play()
+        assertEquals(MediaPlayerStates.PLAYING, stateOfTheMediaPlayer())
+        player.pause()
+        assertEquals(MediaPlayerStates.PAUSED, stateOfTheMediaPlayer())
+        player.reset()
+        assertEquals(MediaPlayerStates.INITIALIZED, stateOfTheMediaPlayer())
+        val playbackRequest = PlaybackRequest(
+            arrayListOf(EntryPoint(manifestUrl, ContentTypes.DASH, null)), ConsumptionRequest(), ArrayList(), "stream-1", mediaDeliverySessionIdentifier = "mds-m11d"
+        )
+        harness.send(SessionHandlerMessageTypes.TRIGGER_PLAYBACK, Bundle().apply { putParcelable("playbackRequest", playbackRequest) })
+        assertEquals(MediaPlayerStates.PLAYING, stateOfTheMediaPlayer())
+    }
+
+    // TS 26.512 clause 13.2.3.1: "Table 13.2.3.1-1 provides an overview over the methods defined for the DASH-based streaming API. Note that in implementations,
+    // additional methods may be supported." The Media Player has methods that the table does not list (the settings and the status information among them), and
+    // using them does not change the state that the methods of the table gave: the state after success of the table is still what the state is
+    @Test
+    fun case_466186d5289c_theMediaPlayerHasAdditionalMethodsThatLeaveTheStateOfTheTableAlone() {
+        val tableMethods = setOf("initialize", "attach", "preload", "play", "pause", "seek", "downloadAndStore", "reset", "destroy")
+        val additional = IExoPlayerAdapter::class.java.methods.map { it.name }.filter { it !in tableMethods && !it.startsWith("get") && !it.contains("$") }.toSet()
+        assertTrue(additional.toString(), additional.containsAll(listOf("setMediaSettings", "setServiceDescriptionId", "setCmcdUseQueryParameters", "addNotificationListener", "stop")))
+        player.attach(manifestUrl, ContentTypes.DASH)
+        player.preload()
+        player.play()
+        assertEquals(MediaPlayerStates.PLAYING, stateOfTheMediaPlayer())
+        player.setMediaSettings(emptyList())
+        player.setServiceDescriptionId(null)
+        player.setCmcdUseQueryParameters(true)
+        player.getStatusInformation(StatusInformation.BUFFER_LENGTH)
+        player.addNotificationListener(MediaPlayerNotificationListener { })
+        assertEquals(MediaPlayerStates.PLAYING, stateOfTheMediaPlayer())
+        player.pause()
+        player.setMediaSettings(emptyList())
+        assertEquals(MediaPlayerStates.PAUSED, stateOfTheMediaPlayer())
+    }
+
+    // TS 26.512 clause 10.2: "The DASH Access Client downloads the Segments from the 5GMSd AS based on the instructions in the MPD and the instructions from the
+    // 5GMSd-Aware Application through M7d (see clause 13 for details)." The first Segment that is downloaded is the one that the MPD numbers first (its Segment
+    // template), and when the application seeks through M7d the Segment of the media time that it gave is the next one that is downloaded
+    @Test
+    fun case_3a4d58e218d3_theSegmentsAreDownloadedAsTheMpdInstructsAndWhereTheApplicationSeeks() {
+        player.attach(manifestUrl, ContentTypes.DASH)
+        player.preload()
+        showSubtitles()
+        player.play()
+        waitFor("download the first Segment of the MPD") { requests.any { it.path == "/subs/subs-en/s1.ttml" } }
+        player.seek(240_000L)
+        waitFor("download the Segment of the media time of the application") { requests.any { it.path == "/subs/subs-en/s121.ttml" } }
+    }
+
+    // TS 26.512 clause 10.2: "If the media segment formats conform to CMAF addressable resources as defined ISO/IEC 23000-19 [27], the same CMAF content may then be
+    // provided for DASH and HLS." The Media Stream Handler plays the presentation in both forms with the same Media Player: the DASH manifest and the HLS
+    // playlist are each requested with GET from the 5GMSd AS, the HLS playlist is typed as one, and its Segments are downloaded the way that the MPD's are
+    @Test
+    fun case_b2746e6f40bb_180eade926b2_theSameMediaPlayerPlaysAnHlsPlaylistAndADashManifest() {
+        player.attach(server.url("/playlist.m3u8").toString(), ContentTypes.HLS)
+        assertEquals(MimeTypes.APPLICATION_M3U8, exoPlayer().currentMediaItem!!.localConfiguration!!.mimeType)
+        player.preload()
+        waitFor("request the HLS playlist and its first Segment") { requests.any { it.path == "/seg1.ts" } }
+        assertEquals("GET", requests.first { it.path == "/playlist.m3u8" }.method)
+        assertEquals(0, manifestRequests())
+        player.reset()
+        player.attach(manifestUrl, ContentTypes.DASH)
+        assertEquals(MimeTypes.APPLICATION_MPD, exoPlayer().currentMediaItem!!.localConfiguration!!.mimeType)
+        player.preload()
+        waitFor("request the DASH manifest") { manifestRequests() == 1 }
+        assertEquals("GET", requests.first { it.path!!.startsWith("/manifest.mpd") }.method)
     }
 }
