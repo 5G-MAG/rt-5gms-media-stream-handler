@@ -159,7 +159,7 @@ class QoeMetricsSessionTest {
     // a job in the Media Stream Handler, which collects what the configuration lists (TS 26.501 clause 5.5.2: "The configuration for the metrics collection
     // job is sent to the Media Player (i.e. which metrics should be measured) along with the measurement resolution interval).")
     @Test
-    fun case_4228cc69facc_97c2522f118f_4ed61c564490_everyMetricsReportingConfigurationOfThePlaybackRequestGetsAJobThatCollectsItsMetrics() {
+    fun case_4228cc69facc_97c2522f118f_4ed61c564490_0d4533007356_everyMetricsReportingConfigurationOfThePlaybackRequestGetsAJobThatCollectsItsMetrics() {
         triggerPlayback { playbackRequest(listOf(qm10("qoe-rep", 1, null, Metrics.REP_SWITCH_LIST), qm10("qoe-buffer", 1, null, Metrics.BUFFER_LEVEL), vr("qoe-vr"))) }
         playAndStop()
         val reports = reports()
@@ -175,7 +175,7 @@ class QoeMetricsSessionTest {
     // vocabulary, which shall be collected and reported by the Media Client." and, when the list is omitted, the complete (or default, as applicable) set of
     // metrics of the scheme: all the metrics that the player can make are in the report
     @Test
-    fun case_5fd21acec029_aConfigurationWithoutAMetricsListCollectsTheCompleteSetOfTheScheme() {
+    fun case_5fd21acec029_f4fab6f4c27b_aConfigurationWithoutAMetricsListCollectsTheCompleteSetOfTheScheme() {
         triggerPlayback { playbackRequest(listOf(qm10("qoe-all", 1))) }
         playAndStop()
         val xml = reports().getValue("qoe-all")
@@ -207,7 +207,7 @@ class QoeMetricsSessionTest {
     // Configuration. The value shall be greater than zero." The buffer level is sampled at that interval: three seconds of a configuration with a sampling
     // period of one second give a sample for each second, a period of zero gives no periodic sample (only the one at the end of the report)
     @Test
-    fun case_2db1862887bb_theBufferLevelIsSampledAtTheSamplingPeriodOfTheConfiguration() {
+    fun case_2db1862887bb_df5613d9f3c8_theBufferLevelIsSampledAtTheSamplingPeriodOfTheConfiguration() {
         triggerPlayback { playbackRequest(listOf(qm10("sampled", 1, null, Metrics.BUFFER_LEVEL), qm10("unsampled", 0, null, Metrics.BUFFER_LEVEL))) }
         playAndStop(3)
         val reports = reports()
@@ -236,7 +236,7 @@ class QoeMetricsSessionTest {
     // shall be reported by the Media Session Handler according to the quality reporting scheme specified in clause 10.5 of TS 26.247 [7]."), here the
     // report of a real session, checked against the XML schema of that document
     @Test
-    fun case_49a6d841761b_641dba06b978_50bc392cb964_theReportOfTheQm10SchemeIsTheXmlDocumentOfTheReceptionReportSchema() {
+    fun case_49a6d841761b_641dba06b978_50bc392cb964_3bba5838049e_theReportOfTheQm10SchemeIsTheXmlDocumentOfTheReceptionReportSchema() {
         triggerPlayback { playbackRequest(listOf(qm10("qoe-all", 1))) }
         playAndStop(2)
         val xml = reports().getValue("qoe-all")

@@ -51,7 +51,7 @@ class ServiceDescriptionSelectionTest {
     }
 
     @Test
-    fun aDescriptionWithTheIdOfOneOfTheManifestModifiesItAndTheGivenValuesTakePrecedence() {
+    fun case_b090cf0b5223_aDescriptionWithTheIdOfOneOfTheManifestModifiesItAndTheGivenValuesTakePrecedence() {
         val settings = ServiceDescriptionSettings(
             1L,
             ClientDataReportingSettings(listOf("dist2"), listOf(0L, 1L)),

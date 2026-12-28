@@ -37,7 +37,7 @@ class ExoPlayerAdapterSessionIdentifierTest {
     }
 
     @Test
-    fun case_7032a8e1f482_aMethodThatCitesTheSessionOfThePlayerIsExecuted() {
+    fun case_7032a8e1f482_88c0edcea4ab_aMethodThatCitesTheSessionOfThePlayerIsExecuted() {
         adapter.preload("sid-1")
         assertEquals(MediaPlayerStates.PRELOADED, adapter.getMediaPlayerState())
         adapter.play("sid-1")
@@ -50,7 +50,7 @@ class ExoPlayerAdapterSessionIdentifierTest {
     }
 
     @Test
-    fun case_7032a8e1f482_aMethodThatCitesAnotherSessionIsRefusedAndNothingChanges() {
+    fun case_7032a8e1f482_88c0edcea4ab_aMethodThatCitesAnotherSessionIsRefusedAndNothingChanges() {
         refused { adapter.preload("other") }
         refused { adapter.play("other") }
         refused { adapter.pause("other") }

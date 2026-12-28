@@ -261,7 +261,7 @@ class M4dMediaRequestsTest {
     // conveyed in the HTTP header CMCD-Session:sid as specified in table 1 of CTA-5004 [65]." and clause 10.5.1: "In the context of the present document, a
     // Media Player shall support at least the sid key." No CMCD scheme is provisioned, and every media request still carries the sid, and nothing else
     @Test
-    fun case_cbee2d6a3c48_9ab735232ea6_d34782d7085d_everyMediaRequestCarriesTheMediaDeliverySessionIdentifierInCmcdSessionEvenWithoutAProvisionedScheme() {
+    fun case_cbee2d6a3c48_9ab735232ea6_d34782d7085d_55b45f09dc14_everyMediaRequestCarriesTheMediaDeliverySessionIdentifierInCmcdSessionEvenWithoutAProvisionedScheme() {
         triggerPlayback { playbackRequest() }
         for (request in mediaRequests(2)) {
             assertEquals(mapOf("CMCD-Session" to mapOf("sid" to "mds-1")), byHeader(request))
@@ -322,7 +322,7 @@ class M4dMediaRequestsTest {
     // TS 26.512 clause 10.5.1: "The Media Player Entry may explicitly specify a set of CMCD keys to be reported (e.g., as required by clauses K.3.7 and
     // K.4.2.7 of ISO/IEC 23009-1 [32])." The entry names the encoded bit rate key, which the provisioned session scheme does not: it is reported in addition
     @Test
-    fun case_731924c9c73d_theKeysThatTheMediaPlayerEntryNamesAreReportedInAdditionToThoseOfTheConfigurations() {
+    fun case_731924c9c73d_aa00ce40fc05_theKeysThatTheMediaPlayerEntryNamesAreReportedInAdditionToThoseOfTheConfigurations() {
         triggerPlayback { playbackRequest(schemes = listOf(cmcd(CmcdSchemes.SESSION)), entries = listOf(ClientDataReportingEntry(keys = arrayListOf("br")))) }
         for (request in mediaRequests(2)) {
             val headers = byHeader(request)
@@ -335,7 +335,7 @@ class M4dMediaRequestsTest {
     // which CMCD information is reported. These are honoured by the Media Player." The entry names the key br for the requests of the object type "m"
     // (the manifest says which media objects): a request of the text track is not one of them, and the same entry without the restriction is reported
     @Test
-    fun case_0d8232f7904f_theMediaPlayerEntryRestrictsTheObjectTypesForWhichTheKeysOfTheEntryAreReported() {
+    fun case_0d8232f7904f_aa00ce40fc05_theMediaPlayerEntryRestrictsTheObjectTypesForWhichTheKeysOfTheEntryAreReported() {
         triggerPlayback { playbackRequest(entries = listOf(ClientDataReportingEntry(objectTypes = arrayListOf("m"), keys = arrayListOf("br")))) }
         for (request in mediaRequests(2)) assertNull("the object type of the request is not one of the entry", byHeader(request)["CMCD-Object"])
     }
@@ -364,7 +364,7 @@ class M4dMediaRequestsTest {
     // and in the MPD, then the value provided on the M7d/M11d API shall take precedence as specified in clause 10.5.1." The content identifier of the
     // application and the one of the Media Player Entry differ: the one of the application is the cid
     @Test
-    fun case_8e081ce763ac_theValueOfTheSettingsApiTakesPrecedenceOverTheOneOfTheMediaPlayerEntry() {
+    fun case_8e081ce763ac_b090cf0b5223_theValueOfTheSettingsApiTakesPrecedenceOverTheOneOfTheMediaPlayerEntry() {
         harness.adapter.getExoPlayerAdapter().setCmcdReporting(listOf("cid"), "app-cid", null)
         triggerPlayback { playbackRequest(entries = listOf(ClientDataReportingEntry(keys = arrayListOf("cid"), contentId = "entry-cid"))) }
         for (request in mediaRequests(2)) assertEquals("app-cid", byHeader(request).getValue("CMCD-Session")["cid"])
@@ -437,6 +437,69 @@ class M4dMediaRequestsTest {
             assertEquals("mds-1", headers.getValue("CMCD-Session")["sid"])
             assertEquals(setOf("br"), headers.getValue("CMCD-Object").keys)
             assertTrue(headers["CMCD-Request"].orEmpty().keys.all { it in CmcdSchemes.KEYS.getValue(CmcdSchemes.REQUEST) })
+        }
+    }
+    private fun cmcdFrom(scheme: String, reportingStartOffset: Long?) =
+        QoeMetricsRequest(scheme, 1, 5, ArrayList(), "cmcd-" + scheme.substringAfterLast(':'), reportingStartOffset = reportingStartOffset)
+
+    // TS 26.510 clause 8.11.3.1 (reportingStartOffset): "The time offset (expressed in seconds) from the start of a media delivery session when the Media Client
+    // is required to begin submitting metrics reports." The configuration of the CMCD per-object keys starts an hour after the start of the session: the
+    // media requests of the first moments carry none of its keys, and the sid of the media delivery session, which the keys of a configuration do not
+    // select, is still there. Without an offset the keys are reported from the first request
+    @Test
+    fun case_b59ab7a4713d_theKeysOfAConfigurationAreNotReportedBeforeItsStartOffsetAndAreReportedFromTheStartWithoutOne() {
+        triggerPlayback { playbackRequest(schemes = listOf(cmcdFrom(CmcdSchemes.OBJECT, 3600))) }
+        for (request in mediaRequests(2)) {
+            assertNull("no per-object key before the offset", byHeader(request)["CMCD-Object"])
+            assertEquals("mds-1", byHeader(request).getValue("CMCD-Session")["sid"])
+        }
+    }
+
+    @Test
+    fun case_b59ab7a4713d_aConfigurationWithoutAStartOffsetReportsItsKeysFromTheFirstMediaRequest() {
+        triggerPlayback { playbackRequest(schemes = listOf(cmcdFrom(CmcdSchemes.OBJECT, null))) }
+        for (request in mediaRequests(2)) assertTrue(byHeader(request).getValue("CMCD-Object").keys.containsAll(setOf("br", "tb")))
+    }
+
+    // The same table: "The value shall not be negative." A negative value is not one that a Media Access Function accepts, and a Media Player that is given
+    // one starts at the start of the session (the offset counts as zero), not later: the keys are in the first requests
+    @Test
+    fun case_2cce061f8ca0_aNegativeStartOffsetCountsAsZeroAndTheKeysAreReportedFromTheStart() {
+        triggerPlayback { playbackRequest(schemes = listOf(cmcdFrom(CmcdSchemes.OBJECT, -30))) }
+        for (request in mediaRequests(2)) assertTrue(byHeader(request).getValue("CMCD-Object").keys.containsAll(setOf("br", "tb")))
+    }
+
+    // TS 26.512 clause 12.4: "The client-data-reporting-mode query parameter is used to select between different reporting modes for in-band client data
+    // provided by the 5GMS Client at reference point M4." The Service URL asks for the query argument: the media requests carry the CMCD query argument and no
+    // CMCD header (the other mode is that of the tests of the precedence)
+    @Test
+    fun case_4610600fbfa5_theClientDataReportingModeOfTheServiceUrlSelectsTheQueryArgumentInsteadOfTheHeaders() {
+        triggerPlayback { playbackRequest(schemes = listOf(cmcd(CmcdSchemes.SESSION)), mode = ClientDataReportingModes.CMCD_QUERY) }
+        for (request in mediaRequests(2)) {
+            assertTrue(byHeader(request).isEmpty())
+            assertEquals("mds-1", inQuery(request)!!["sid"])
+        }
+    }
+
+    // TS 26.512 clause 6.2.3.2.1: "The Media Stream Handler in the 5GMS Client shall identify itself to the 5GMS AS at reference point M4 using a User-Agent
+    // request header (see section 5.5.3 of RFC 7231 [25])", "If this product identifier is supplied, the optional product-version suffix shall be present." and
+    // "The Media Stream Handler may additionally supply a comment element in the User-Agent request header containing vendor-specific information." The header
+    // of the requests for the manifest and for the media is, by the grammar of RFC 7231 section 5.5.3 (a product, then products and comments), the product token
+    // of the Media Stream Handler with its version first and the comment of the Media Stream Handler at the end; the content of the comment is
+    // implementation choice (the specification is silent), here the Android release and the device model
+    @Test
+    fun case_2bad850c0a42_77166aa7eee7_7751c5a381db_everyRequestAtM4dHasTheUserAgentWithTheProductTokenOfTheMediaStreamHandlerItsVersionAndAComment() {
+        triggerPlayback { playbackRequest() }
+        mediaRequests(2)
+        val all = requests.toList()
+        assertTrue("the manifest and the media were requested", all.size >= 3)
+        for (request in all) {
+            val userAgent = request.getHeader("User-Agent")
+            assertNotNull("User-Agent of ${request.path}", userAgent)
+            val elements = Regex("""\([^)]*\)|[^\s()]+""").findAll(userAgent!!).map { it.value }.toList()
+            assertTrue("the first element is the product token with its version: $userAgent", Regex("""5GMSMediaStreamHandler/\d+\.\d+\.\d+""").matches(elements.first()))
+            // the comment that the Media Stream Handler supplies after the products (the Media3 library has one of its own, inside)
+            assertEquals("the comment of the Media Stream Handler ends the header: $userAgent", "(Android ${android.os.Build.VERSION.RELEASE}; ${android.os.Build.MODEL})", elements.last())
         }
     }
 }

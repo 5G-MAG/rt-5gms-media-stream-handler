@@ -142,7 +142,7 @@ class QoeMetricsReporterExoplayerTest {
     // ==================== Metric Filtering Tests ====================
 
     @Test
-    fun metricFiltering_onlyRequestedMetricsAppearInReport() {
+    fun case_0d4533007356_metricFiltering_onlyRequestedMetricsAppearInReport() {
         // Request ONLY RepSwitchList — other metrics should NOT appear
         val request = requestSpecificMetrics(Metrics.REP_SWITCH_LIST)
         reporter.initialize(request)
@@ -230,7 +230,7 @@ class QoeMetricsReporterExoplayerTest {
 
 
     @Test
-    fun termWithPathBelowKey_selectsOnlyThatMetric() {
+    fun case_0d4533007356_termWithPathBelowKey_selectsOnlyThatMetric() {
         // TS 26.512 V19.3.0 clause E.2.1 example 1: the term names a member of the metric, the metric is reported
         val request = requestSpecificMetrics(Metrics.AVG_THROUGHPUT + "/numbytes")
         reporter.initialize(request)

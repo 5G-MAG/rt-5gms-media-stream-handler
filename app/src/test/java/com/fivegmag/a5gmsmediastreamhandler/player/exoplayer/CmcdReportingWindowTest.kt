@@ -22,7 +22,7 @@ class CmcdReportingWindowTest {
     }
 
     @Test
-    fun keyIsLeftOutBeforeTheStartOffset() {
+    fun case_b59ab7a4713d_keyIsLeftOutBeforeTheStartOffset() {
         val r = rules(10, null)
         assertFalse(ExoPlayerAdapter.isCmcdKeyInWindow(r, key, 9_999))
         assertTrue(ExoPlayerAdapter.isCmcdKeyInWindow(r, key, 10_000))
@@ -50,7 +50,7 @@ class CmcdReportingWindowTest {
     )
 
     @Test
-    fun locationFilter_keysAreHeldBackUntilTheUeIsReportedInside() {
+    fun case_dac9c49f0daf_4a5665c360e6_locationFilter_keysAreHeldBackUntilTheUeIsReportedInside() {
         val r = filteredRules()
         assertFalse(ExoPlayerAdapter.isCmcdKeyInWindow(r, key, 1_000) { false })
         assertTrue(ExoPlayerAdapter.isCmcdKeyInWindow(r, key, 1_000) { it == "c1" })

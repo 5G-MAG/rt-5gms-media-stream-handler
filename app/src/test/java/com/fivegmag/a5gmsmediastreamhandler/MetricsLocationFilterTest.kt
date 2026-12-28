@@ -75,7 +75,7 @@ class MetricsLocationFilterTest {
     }
 
     @Test
-    fun case_83eef1cc6f6a_7bad0d1abb82_aConfigurationOutsideTheLocationFilterCollectsNothing() {
+    fun case_83eef1cc6f6a_7bad0d1abb82_dac9c49f0daf_4a5665c360e6_aConfigurationOutsideTheLocationFilterCollectsNothing() {
         startPlayback(requestOf("c1"))
         controller.handleLocationUpdate("c1", false)
         reportOfTheEndOfThePlayback()
@@ -83,7 +83,7 @@ class MetricsLocationFilterTest {
     }
 
     @Test
-    fun case_83eef1cc6f6a_7bad0d1abb82_aConfigurationInsideTheLocationFilterCollectsAndReports() {
+    fun case_83eef1cc6f6a_7bad0d1abb82_dac9c49f0daf_4a5665c360e6_aConfigurationInsideTheLocationFilterCollectsAndReports() {
         startPlayback(requestOf("c1"))
         controller.handleLocationUpdate("c1", true)
         reportOfTheEndOfThePlayback()

@@ -48,9 +48,18 @@ class ExoPlayerAdapterHttpStackTest {
     }
 
     @Test
-    fun case_09c6e68dfd22_theRequestOfTheManifestKeepsTheUserAgentOfTheMediaStreamHandler() {
+    fun case_09c6e68dfd22_2bad850c0a42_theRequestOfTheManifestKeepsTheUserAgentOfTheMediaStreamHandler() {
         val request = firstRequestOfManifest(null)
         assertTrue(request.getHeader("User-Agent")!!.startsWith("5GMSMediaStreamHandler"))
+    }
+
+    // TS 26.512 clause 4.6.1: "The Media Player shall support HTTP/1.1 and may support HTTP/2 and HTTP/3." The Media Player with its default protocols
+    // requests the manifest of a server over HTTP/1.1, the version that a server of the Media Delivery System has to speak with it, and with the method GET
+    @Test
+    fun case_95117c39fbda_theMediaPlayerWithItsDefaultProtocolsRequestsOverHttp1_1() {
+        val request = firstRequestOfManifest(null)
+        assertTrue(request.requestLine, request.requestLine.endsWith("HTTP/1.1"))
+        assertEquals("GET", request.method)
     }
 
     @Test
