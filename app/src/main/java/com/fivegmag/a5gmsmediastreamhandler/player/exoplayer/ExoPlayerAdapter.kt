@@ -625,8 +625,15 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     override fun play(mediaDeliverySessionId: String?) {
         requireSession(mediaDeliverySessionId)
+        prepareIfNotStreaming()
         playerInstance.play()
         mediaPlayerState = MediaPlayerStates.PLAYING
+    }
+
+    // the player streams once it is prepared: after attach() alone (READY) the method that begins the playback has the streaming begin (clauses 13.2.3.5 and
+    // 13.2.3.7 allow READY); a player that is prepared already, or has no media, is left alone
+    private fun prepareIfNotStreaming() {
+        if (playerInstance.playbackState == Player.STATE_IDLE && playerInstance.mediaItemCount > 0) playerInstance.prepare()
     }
 
     override fun pause(mediaDeliverySessionId: String?) {
@@ -649,6 +656,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             return
         }
         playerInstance.seekTo(time)
+        prepareIfNotStreaming()
         playerInstance.play()
         mediaPlayerState = MediaPlayerStates.PLAYING
     }
