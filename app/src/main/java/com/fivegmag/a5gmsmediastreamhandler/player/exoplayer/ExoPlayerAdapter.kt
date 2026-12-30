@@ -81,6 +81,9 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     // the error of a presentation that has no Adaptation Set that the platform can play
     private var playableAdaptationSets: PlayableAdaptationSets? = null
 
+    // attach() has the player read the MPD, the methods that initiate the streaming have it load the media (clauses 13.2.3.3 and 13.2.3.4)
+    private val mediaLoadHold = MediaLoadHold()
+
     // SERVICE_DESCRIPTION_VIOLATED: the operative Service Operation Point is compared with what the player does
     private var serviceDescriptionMonitor: ServiceDescriptionMonitor? = null
 
@@ -463,6 +466,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         // the media source factory records the AdaptationSet of each media request (the filter adaptationSets of the client data reporting)
         playerInstance = ExoPlayer.Builder(context)
             .setBandwidthMeter(bandwidthMeter)
+            .setLoadControl(mediaLoadHold)
             .setMediaSourceFactory(
                 RecordingMediaSourceFactory(
                     context, DownloadedContentDataSource.Factory(downloadStore, dataSourceFactory), adaptationSetOfRequests,
@@ -577,8 +581,14 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         }
     }
 
+    // clause 13.2.3.3: the Media Player requests the MPD (the player reads it when it is prepared) and is READY; the media is not loaded before a method that
+    // initiates the streaming releases the hold of the load control
     override fun attach(url: String, contentType: String, mediaDeliverySessionId: String?) {
         requireSession(mediaDeliverySessionId)
+        attachSource(url, contentType, requestMpd = true)
+    }
+
+    private fun attachSource(url: String, contentType: String, requestMpd: Boolean) {
         attachedUrl = url
         // Reset listener state for new presentation
         playerListener.newPlaybackSession()
@@ -598,10 +608,16 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             }
         )
 
+        if (requestMpd) {
+            // the previous playback may have left the player told to play: READY is not playing
+            playerInstance.playWhenReady = false
+            mediaLoadHold.hold()
+        }
         playerInstance.setMediaItem(mediaItem)
         activeMediaItem = mediaItem
         activeManifestUrl = url
         notifier?.mediaReset()
+        if (requestMpd) playerInstance.prepare()
         mediaPlayerState = MediaPlayerStates.READY
     }
 
@@ -620,6 +636,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     override fun preload(mediaDeliverySessionId: String?, urlOrMPD: String?) {
         requireSession(mediaDeliverySessionId)
         attachIfInitialized(urlOrMPD)
+        mediaLoadHold.release()
         playerInstance.prepare()
         mediaPlayerState = MediaPlayerStates.PRELOADED
     }
@@ -627,6 +644,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     override fun play(mediaDeliverySessionId: String?, urlOrMPD: String?) {
         requireSession(mediaDeliverySessionId)
         attachIfInitialized(urlOrMPD)
+        mediaLoadHold.release()
         prepareIfNotStreaming()
         playerInstance.play()
         mediaPlayerState = MediaPlayerStates.PLAYING
@@ -663,6 +681,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             notifier?.notify(MediaPlayerNotificationEvents.PLAYBACK_ERROR, MediaPlayerErrorReasons.ERROR_INACCESSIBLE_MEDIA_TIME)
             return
         }
+        mediaLoadHold.release()
         playerInstance.seekTo(time)
         prepareIfNotStreaming()
         playerInstance.play()
@@ -690,7 +709,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         }
         val store = checkNotNull(downloads) { "the Media Player is not initialized" }
         val request = DownloadRequest(url, serviceComponents, background, deadline, expiry)
-        if (before == MediaPlayerStates.INITIALIZED) attach(url, ContentTypes.DASH)
+        if (before == MediaPlayerStates.INITIALIZED) attachSource(url, ContentTypes.DASH, requestMpd = false)
         mediaPlayerState = MediaPlayerStates.DOWNLOADING
         try {
             return store.start(request, cmcdSessionId)
@@ -732,6 +751,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         serviceDescriptionMonitor?.mediaReset()
         playerInstance.stop()
         playerInstance.clearMediaItems()
+        mediaLoadHold.release()
         activeMediaItem = null
         notifier?.mediaReset()
         mediaPlayerState = MediaPlayerStates.INITIALIZED

@@ -137,15 +137,18 @@ class MediaPlayerMethodsRealPlayerTest {
     }
 
     // TS 26.512 clause 13.2.3.3: "The attachMPD() method is invoked on a Media Player instance to set a source URL to an MPD file or a previously downloaded and
-    // parsed MPD." The source is the one of the player, the state is READY (table 13.2.3.1-1), and the manifest is requested when the streaming is initiated
+    // parsed MPD." The source is the one of the player, the state is READY (table 13.2.3.1-1), the manifest is requested by attach() itself and the media when the
+    // streaming is initiated
     @Test
     fun case_8ce60f8131a8_6a4732733ca7_00465800f3d8_attachSetsTheSourceUrlAndTheMediaPlayerIsReady() {
         player.attach(manifestUrl, ContentTypes.DASH)
         assertEquals(manifestUrl, exoPlayer().currentMediaItem!!.localConfiguration!!.uri.toString())
         assertEquals(MediaPlayerStates.READY, player.getMediaPlayerState())
         assertTrue(player.hasActiveMediaItem())
+        waitFor("request the manifest") { manifestRequests() > 0 }
         settle()
-        assertEquals("the player has not been told to stream", 0, manifestRequests())
+        assertEquals("attach() requests the manifest once", 1, manifestRequests())
+        assertEquals("the player has not been told to stream", 0, mediaRequests())
     }
 
     // TS 26.512 clause 13.2.3.4: "The preload() method is invoked on a Media Player instance to cause it to begin streaming the media as set by the attach()
