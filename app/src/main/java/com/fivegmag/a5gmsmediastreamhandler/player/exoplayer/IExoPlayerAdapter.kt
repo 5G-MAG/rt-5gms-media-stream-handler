@@ -146,7 +146,13 @@ interface IExoPlayerAdapter {
         mediaDeliverySessionId: String? = null
     ): String
     fun stop()
-    fun reset(mediaDeliverySessionId: String? = null)
+
+    /**
+     * reset() of the Media Player API (clause 13.2.3.8): the playback and the requests end, the current MPD is removed, the media that this Media Player instance
+     * downloaded and stored is discarded, and the Media Player is INITIALIZED again. The end of a media delivery session stops the playback the same way but keeps
+     * the stored media for later playback ([discardStoredMedia] false): it goes at its expiry.
+     */
+    fun reset(mediaDeliverySessionId: String? = null, discardStoredMedia: Boolean = true)
     fun destroy(mediaDeliverySessionId: String? = null)
     fun getPlayerInstance(): ExoPlayer
     fun getPlaybackState(): Int

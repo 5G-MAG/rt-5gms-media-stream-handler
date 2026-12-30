@@ -66,27 +66,27 @@ class SessionTerminationStopsMediaPlayerUnitTest {
     @Test
     fun case_746cb599faf8_theMediaPlayerOfTheSessionIsReset() {
         stopper.onSessionTerminated("session-1")
-        verify(exactly = 1) { player.reset("session-1") }
+        verify(exactly = 1) { player.reset("session-1", false) }
     }
 
     @Test
     fun case_746cb599faf8_aMediaPlayerThatIsNotInitialisedIsLeftAlone() {
         every { player.getMediaPlayerState() } returns MediaPlayerStates.IDLE
         stopper.onSessionTerminated("session-1")
-        verify(exactly = 0) { player.reset(any()) }
+        verify(exactly = 0) { player.reset(any(), any()) }
     }
 
     @Test
     fun case_746cb599faf8_aMediaPlayerOfAnotherSessionIsLeftAlone() {
-        every { player.reset("session-1") } throws IllegalArgumentException("the media delivery session session-1 is not the one of this Media Player")
+        every { player.reset("session-1", false) } throws IllegalArgumentException("the media delivery session session-1 is not the one of this Media Player")
         stopper.onSessionTerminated("session-1") // does not throw
-        verify(exactly = 1) { player.reset("session-1") }
+        verify(exactly = 1) { player.reset("session-1", false) }
     }
 
     @Test
     fun case_746cb599faf8_aNotificationWithoutASessionIsIgnored() {
         stopper.onSessionTerminated(null)
         stopper.onSessionTerminated("")
-        verify(exactly = 0) { player.reset(any()) }
+        verify(exactly = 0) { player.reset(any(), any()) }
     }
 }

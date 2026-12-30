@@ -21,7 +21,8 @@ class SessionTerminationStopsMediaPlayer(private val player: IExoPlayerAdapter) 
         // a Media Player that is not initialised (or was destroyed) has no playback to end
         if (player.getMediaPlayerState() == MediaPlayerStates.IDLE) return
         try {
-            player.reset(mediaDeliverySessionIdentifier)
+            // the playback ends; what the Media Player downloaded and stored for later playback is kept until its expiry
+            player.reset(mediaDeliverySessionIdentifier, discardStoredMedia = false)
         } catch (e: IllegalArgumentException) {
             // the Media Player serves another media delivery session (clause 13.2.3.2): the one that ended is not its own
             Log.d(TAG, "The Media Player is not that of the media delivery session $mediaDeliverySessionIdentifier: " + e.message)

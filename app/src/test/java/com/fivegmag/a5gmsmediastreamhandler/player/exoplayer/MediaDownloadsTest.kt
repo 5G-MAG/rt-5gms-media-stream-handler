@@ -289,4 +289,23 @@ class MediaDownloadsTest {
         assertNull(download.sourceOf(Uri.fromFile(File(root, "other/v1/seg1.m4s"))))
         assertNull(download.sourceOf(Uri.parse("http://example.com/dash/v1/seg1.m4s")))
     }
+
+    // clause 13.2.3.8 discards what this Media Player instance downloaded and stored: a store that is opened again recovers the downloads of an earlier
+    // instance from its index, and those are not the ones of this instance
+    @Test
+    fun case_discardOwnRemovesWhatThisStoreCompletedAndLeavesWhatAnEarlierOneStored() {
+        val earlier = downloads()
+        earlier.start(DownloadRequest("http://example.com/a/one.mpd"), null)
+        waitUntil { earlier.stored().isNotEmpty() }
+        val current = downloads()
+        assertEquals(listOf("one.mpd"), current.stored().map { it.entryPointName })
+        current.start(DownloadRequest("http://example.com/b/two.mpd"), null)
+        waitUntil { current.stored().size == 2 }
+        assertEquals(setOf("one.mpd", "two.mpd"), current.stored().map { it.entryPointName }.toSet())
+        val own = current.stored().single { it.entryPointName == "two.mpd" }
+        current.discardOwn()
+        assertEquals(listOf("one.mpd"), current.stored().map { it.entryPointName })
+        assertFalse("the resources of the download that this store completed are removed", own.directory.exists())
+        assertTrue("the download of the earlier store stays", current.stored().single().directory.isDirectory)
+    }
 }

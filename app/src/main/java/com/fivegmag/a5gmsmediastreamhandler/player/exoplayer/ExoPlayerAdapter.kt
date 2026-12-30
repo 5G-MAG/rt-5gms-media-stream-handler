@@ -718,10 +718,12 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         playerInstance.stop()
     }
 
-    // clause 13.2.3.8: playback ends, its requests and the current MPD are removed and the Media Player is INITIALIZED again
-    override fun reset(mediaDeliverySessionId: String?) {
+    // clause 13.2.3.8: playback ends, its requests and the current MPD are removed, what this instance downloaded and stored is discarded, and the Media Player
+    // is INITIALIZED again
+    override fun reset(mediaDeliverySessionId: String?, discardStoredMedia: Boolean) {
         requireSession(mediaDeliverySessionId)
         downloads?.cancelActive()
+        if (discardStoredMedia) downloads?.discardOwn()
         transportConnections.clear()
         mediaBufferLengths.clear()
         serviceOperationPoints.clear()

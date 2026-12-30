@@ -13,6 +13,7 @@ import io.mockk.slot
 import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -208,5 +209,42 @@ class ExoPlayerAdapterDownloadTest {
         assertEquals(MediaPlayerStates.INITIALIZED, adapter.getMediaPlayerState())
         assertTrue(store!!.stored().isEmpty())
         assertTrue(events().none { it == MediaPlayerNotificationEvents.DOWNLOAD_ERROR || it == MediaPlayerNotificationEvents.DOWNLOAD_COMPLETED })
+    }
+
+    // TS 26.512 clause 13.2.3.8: "Any media downloaded and stored in the 5GMSd Client by this Media Player instance is discarded."
+    @Test
+    fun case_resetDiscardsTheMediaThatThisMediaPlayerDownloadedAndStored() {
+        ready(MediaPlayerStates.READY)
+        adapter.downloadAndStore("http://example.com/dash/stream.mpd")
+        waitUntil { store!!.stored().isNotEmpty() }
+        val directory = store!!.stored().single().directory
+        assertTrue(directory.isDirectory)
+        adapter.reset()
+        assertTrue(store!!.stored().isEmpty())
+        assertFalse("the stored resources are removed", directory.exists())
+        assertEquals(MediaPlayerStates.INITIALIZED, adapter.getMediaPlayerState())
+    }
+
+    // the end of a media delivery session stops the playback but keeps what was downloaded for later playback: it goes at its expiry
+    @Test
+    fun case_resetThatKeepsTheStoredMediaLeavesWhatWasDownloaded() {
+        ready(MediaPlayerStates.READY)
+        adapter.downloadAndStore("http://example.com/dash/stream.mpd")
+        waitUntil { store!!.stored().isNotEmpty() }
+        adapter.reset(null, false)
+        assertEquals(1, store!!.stored().size)
+        assertTrue(store!!.stored().single().directory.isDirectory)
+        assertEquals(MediaPlayerStates.INITIALIZED, adapter.getMediaPlayerState())
+    }
+
+    // TS 26.512 clause 13.2.3.9: "Any unexpired media downloaded and stored in the 5GMSd Client by this Media Player instance is retained."
+    @Test
+    fun case_destroyRetainsTheUnexpiredMediaThatThisMediaPlayerDownloadedAndStored() {
+        ready(MediaPlayerStates.READY)
+        adapter.downloadAndStore("http://example.com/dash/stream.mpd", expiry = Instant.now().plusSeconds(3600))
+        waitUntil { store!!.stored().isNotEmpty() }
+        val directory = store!!.stored().single().directory
+        adapter.destroy()
+        assertTrue(directory.isDirectory)
     }
 }

@@ -101,6 +101,9 @@ class MediaDownloads(
 
     private val stored = java.util.concurrent.ConcurrentHashMap<String, StoredDownload>()
     private val timers = java.util.concurrent.ConcurrentHashMap<String, Future<*>>()
+
+    // the downloads that this instance completed: the ones that an earlier instance stored (read back from the index) are not its own
+    private val completedHere = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     @Volatile private var active: Active? = null
     private val indexFile = File(root, INDEX)
 
@@ -156,7 +159,13 @@ class MediaDownloads(
         stored.values.filter { it.expiryMs != null && it.expiryMs <= now }.forEach { remove(it.id) }
     }
 
+    /** reset() of the Media Player (clause 13.2.3.8): what this Media Player instance downloaded and stored is discarded; what an earlier instance stored stays until its expiry */
+    fun discardOwn() {
+        completedHere.toList().forEach { remove(it) }
+    }
+
     fun remove(id: String) {
+        completedHere.remove(id)
         val download = stored.remove(id) ?: return
         timers.remove(id)?.cancel(false)
         caches.release(id)
@@ -206,6 +215,7 @@ class MediaDownloads(
                 }
                 else -> {
                     stored[current.id] = download
+                    completedHere.add(current.id)
                     writeIndex()
                     scheduleExpiry(download)
                     callbacks.execute { listener.onCompleted(download) }
