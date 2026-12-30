@@ -168,6 +168,8 @@ class ExoPlayerListener(
     fun newPlaybackSession() {
         firstMediaSegmentRequested = false
         firstFrameRendered = false
+        // the manifest of the new presentation is passed to the Media Session Handler too
+        manifestNotified = false
     }
 
     override fun onLoadCompleted(
