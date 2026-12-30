@@ -78,6 +78,9 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
     // the notifications about the media and the buffer (SOURCE_INITIALIZED, AVAILABLE_MEDIA_CHANGED, BUFFER_EMPTY, BUFFER_LOADED, AST_IN_FUTURE)
     private var mediaNotifier: MediaPlayerMediaNotifier? = null
 
+    // the error of a presentation that has no Adaptation Set that the platform can play
+    private var playableAdaptationSets: PlayableAdaptationSets? = null
+
     // SERVICE_DESCRIPTION_VIOLATED: the operative Service Operation Point is compared with what the player does
     private var serviceDescriptionMonitor: ServiceDescriptionMonitor? = null
 
@@ -479,6 +482,11 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             playerInstance, { serviceOperationPoints.points().getOrNull(serviceOperationPoints.operative()) }, { cmcdSessionId }, handler
         ) { notification -> notificationListeners.forEach { it.onNotification(notification) } }
             .also { playerInstance.addListener(it) }
+        // no Adaptation Set that the platform can play: the error of attach() (clause 13.2.3.3), the capability discovery by the playback initialization
+        playableAdaptationSets = PlayableAdaptationSets {
+            notifier?.notify(MediaPlayerNotificationEvents.PLAYBACK_ERROR, MediaPlayerErrorReasons.ERROR_UNSUPPORTED_PROFILE)
+            playerInstance.stop()
+        }.also { playerInstance.addListener(it) }
         mediaSettingsSelector = MediaSettingsSelector(playerInstance).also {
             playerInstance.addListener(it)
             if (mediaSettings.isNotEmpty()) it.select(mediaSettings)
@@ -578,6 +586,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         mediaBufferLengths.clear()
         serviceOperationPoints.clear()
         mediaNotifier?.mediaReset()
+        playableAdaptationSets?.mediaReset()
         serviceDescriptionMonitor?.mediaReset()
 
         val mediaItem = mediaItemOf(
@@ -701,6 +710,7 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         mediaBufferLengths.clear()
         serviceOperationPoints.clear()
         mediaNotifier?.mediaReset()
+        playableAdaptationSets?.mediaReset()
         serviceDescriptionMonitor?.mediaReset()
         playerInstance.stop()
         playerInstance.clearMediaItems()
