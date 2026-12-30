@@ -617,17 +617,24 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         return playerInstance.currentMediaItem?.localConfiguration?.uri.toString()
     }
 
-    override fun preload(mediaDeliverySessionId: String?) {
+    override fun preload(mediaDeliverySessionId: String?, urlOrMPD: String?) {
         requireSession(mediaDeliverySessionId)
+        attachIfInitialized(urlOrMPD)
         playerInstance.prepare()
         mediaPlayerState = MediaPlayerStates.PRELOADED
     }
 
-    override fun play(mediaDeliverySessionId: String?) {
+    override fun play(mediaDeliverySessionId: String?, urlOrMPD: String?) {
         requireSession(mediaDeliverySessionId)
+        attachIfInitialized(urlOrMPD)
         prepareIfNotStreaming()
         playerInstance.play()
         mediaPlayerState = MediaPlayerStates.PLAYING
+    }
+
+    // clauses 13.2.3.4, 13.2.3.5 and 13.2.3.7: in the state INITIALIZED the method invokes attach() with the value of the urlOrMPD input parameter
+    private fun attachIfInitialized(urlOrMPD: String?) {
+        if (urlOrMPD != null && mediaPlayerState == MediaPlayerStates.INITIALIZED) attach(urlOrMPD, ContentTypes.DASH)
     }
 
     // the player streams once it is prepared: after attach() alone (READY) the method that begins the playback has the streaming begin (clauses 13.2.3.5 and
@@ -649,8 +656,9 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
      * (table 13.2.5-2; the text of the method calls the error ERROR_MEDIA_TIME_NOT_ACCESSIBLE and refers to clause 13.2.5) and nothing else is done;
      * otherwise the earliest media time is the mediaTime and playback goes on from there
      */
-    override fun seek(time: Long, mediaDeliverySessionId: String?) {
+    override fun seek(time: Long, mediaDeliverySessionId: String?, urlOrMPD: String?) {
         requireSession(mediaDeliverySessionId)
+        attachIfInitialized(urlOrMPD)
         if (!isMediaTimeAccessible(time)) {
             notifier?.notify(MediaPlayerNotificationEvents.PLAYBACK_ERROR, MediaPlayerErrorReasons.ERROR_INACCESSIBLE_MEDIA_TIME)
             return

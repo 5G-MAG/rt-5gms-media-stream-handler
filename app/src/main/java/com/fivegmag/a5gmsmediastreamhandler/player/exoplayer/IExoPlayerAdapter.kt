@@ -117,10 +117,15 @@ interface IExoPlayerAdapter {
     fun hasActiveMediaItem() : Boolean
     fun getCurrentManifestUri(): String
     fun getCurrentManifestUrl(): String
-    fun preload(mediaDeliverySessionId: String? = null)
-    fun play(mediaDeliverySessionId: String? = null)
+
+    /**
+     * preload(), play() and seek() have the input parameter urlOrMPD of clauses 13.2.3.4, 13.2.3.5 and 13.2.3.7 (here a URL of an MPD): when the Media Player is
+     * INITIALIZED the method invokes attach() internally with it; in any other state it is not used. Without it the Media Player has to be attached already.
+     */
+    fun preload(mediaDeliverySessionId: String? = null, urlOrMPD: String? = null)
+    fun play(mediaDeliverySessionId: String? = null, urlOrMPD: String? = null)
     fun pause(mediaDeliverySessionId: String? = null)
-    fun seek(time: Long, mediaDeliverySessionId: String? = null)
+    fun seek(time: Long, mediaDeliverySessionId: String? = null, urlOrMPD: String? = null)
 
     /**
      * downloadAndStore() of the Media Player API (TS 26.512 V19.3.0 clause 13.2.3.7A): downloads the media of the Media Entry Point [url] (an MPD),
