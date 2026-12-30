@@ -733,6 +733,8 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
 
     override fun getMediaPlayerState(): String = mediaPlayerState
 
+    override fun getMediaDeliverySessionId(): String? = cmcdSessionId
+
     override fun stop() {
         playerInstance.stop()
     }

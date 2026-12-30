@@ -43,6 +43,7 @@ import com.fivegmag.a5gmsmediastreamhandler.service.MediaPlayerNotificationForwa
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistanceListener
 import com.fivegmag.a5gmsmediastreamhandler.service.NetworkAssistancePayloads
 import com.fivegmag.a5gmsmediastreamhandler.service.PlayerCapabilityPayloads
+import com.fivegmag.a5gmsmediastreamhandler.service.PlayerStatusResponder
 import com.fivegmag.a5gmsmediastreamhandler.service.MediaSessionHandlerPackage
 import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlIntents
 import com.fivegmag.a5gmsmediastreamhandler.service.ServiceUrlPayloads
@@ -158,6 +159,11 @@ class MediaSessionHandlerAdapter() {
                 SessionHandlerMessageTypes.GET_PLAYER_CAPABILITIES_REPLY,
                 PlayerCapabilityPayloads.reply(mediaDeliverySessionId, playerCapabilities.list())
             )
+        }
+        // the Media Session Handler queries the status of the Media Player at M11d (TS 26.512 clause 12.2.1, item 1)
+        val playerStatusResponder = PlayerStatusResponder(exoPlayerAdapter)
+        incomingMessageHandler.onPlayerStatusRequest = { request ->
+            outgoingMessageHandler.sendClientApiRequest(SessionHandlerMessageTypes.GET_PLAYER_STATUS_REPLY, playerStatusResponder.answer(request))
         }
 
         registerAccessNetworkCallback()

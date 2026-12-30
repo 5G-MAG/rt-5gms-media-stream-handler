@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Message
 import android.os.Messenger
 import androidx.media3.common.util.UnstableApi
+import com.fivegmag.a5gmscommonlibrary.helpers.PlayerStatusRequest
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerBundleKeys
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerEvents
 import com.fivegmag.a5gmscommonlibrary.helpers.SessionHandlerMessageTypes
@@ -28,6 +29,9 @@ class IncomingMessageHandler() {
 
     /** Answers the interrogation of the Media Player capabilities of the Media Session Handler for the media delivery session (null: not known) */
     var onPlayerCapabilitiesRequest: ((String?) -> Unit)? = null
+
+    /** Answers the query of the status of the Media Player that the Media Session Handler makes at M11d (GET_PLAYER_STATUS) */
+    var onPlayerStatusRequest: ((PlayerStatusRequest) -> Unit)? = null
 
     /** The QoS monitoring results of the Media Session Handler (QOS_MONITORING_RESULTS): the media delivery session and the results */
     var onQosMonitoringResults: ((String?, com.fivegmag.a5gmscommonlibrary.models.QosMonitoringReport?) -> Unit)? = null
@@ -62,6 +66,10 @@ class IncomingMessageHandler() {
 
                 SessionHandlerMessageTypes.GET_PLAYER_CAPABILITIES -> onPlayerCapabilitiesRequest?.invoke(
                     msg.data.getString(SessionHandlerBundleKeys.MEDIA_DELIVERY_SESSION_IDENTIFIER)
+                )
+
+                SessionHandlerMessageTypes.GET_PLAYER_STATUS -> onPlayerStatusRequest?.invoke(
+                    PlayerStatusRequest.read({ msg.data.getString(it) }, { msg.data.getStringArrayList(it) })
                 )
 
                 SessionHandlerMessageTypes.GET_CONSUMPTION_REPORT -> handleGetConsumptionReport(msg)
