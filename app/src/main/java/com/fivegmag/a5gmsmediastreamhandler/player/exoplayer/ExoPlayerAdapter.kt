@@ -453,8 +453,13 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
             }
         }
 
+        // the throughput that the adaptive bit rate logic computes (the status information averageThroughput) is the estimate of the bandwidth meter
+        // of the player, which the transfers of the player feed: the status reads the meter that the player is given, the one it has by default
+        bandwidthMeter = DefaultBandwidthMeter.getSingletonInstance(context)
+
         // the media source factory records the AdaptationSet of each media request (the filter adaptationSets of the client data reporting)
         playerInstance = ExoPlayer.Builder(context)
+            .setBandwidthMeter(bandwidthMeter)
             .setMediaSourceFactory(
                 RecordingMediaSourceFactory(
                     context, DownloadedContentDataSource.Factory(downloadStore, dataSourceFactory), adaptationSetOfRequests,
@@ -481,7 +486,6 @@ class ExoPlayerAdapter: IExoPlayerAdapter {
         playerInstance.addListener(serviceDescriptionEventListener())
         playerInstance.addAnalyticsListener(transportConnections)
         playerInstance.addAnalyticsListener(mediaBufferLengths)
-        bandwidthMeter = DefaultBandwidthMeter.Builder(context).build()
         this.context = context
         playerView = exoPlayerView
         playerView.player = playerInstance
