@@ -157,6 +157,28 @@ class PlayerStatusRealPlayerTest {
         assertTrue("the Media Player has a transport connection to the 5GMSd AS", array(reply, StatusInformation.TRANSPORT_CONNECTION_STATUSES).isNotEmpty())
     }
 
+    // table 13.2.6-1 lists thirteen items. A query that names none asks for all of them: the reply to it accounts for each of the thirteen exactly once, either
+    // as a value of the status or by its name among the items that are not available, and for nothing else. The names are those of the table, written here
+    // as the table has them (not taken from the item list of the product)
+    @Test
+    fun case_4dd725b75a64_aQueryThatNamesNoItemIsAnsweredForEachOfTheThirteenItemsOfTheTable() {
+        val table = listOf(
+            "state", "averageThroughput", "bufferLength", "liveLatency", "mediaSetting", "mediaTime", "playbackRate", "availableServiceDescriptions",
+            "availableMediaOptions", "serviceOperationPoints", "operativeServiceOperationPoint", "pathmetrics", "transportConnectionStatuses"
+        )
+        assertEquals(13, table.size)
+        triggerPlayback()
+        waitForPlayback()
+        val reply = query()
+        assertTrue(reply.getBoolean(Keys.SUCCEEDED))
+        val delivered = statusOf(reply).keySet().toList()
+        val unavailable = reply.getStringArrayList(Keys.PLAYER_STATUS_UNAVAILABLE_ITEMS).orEmpty()
+        assertTrue("the Media Player delivers values of the status: $delivered", delivered.isNotEmpty())
+        assertTrue("liveLatency has no value for a presentation that is not live", "liveLatency" in unavailable)
+        assertEquals("no item is both delivered and not available", emptySet<String>(), delivered.intersect(unavailable.toSet()))
+        assertEquals(table.sorted(), (delivered + unavailable).sorted())
+    }
+
     // table 13.2.6-1, state: "An enumerated value from table 13.2.2-1 indicating the current state of the Media Player." Whatever the Media3 player is
     // doing (it buffers while the Media Player is READY, PRELOADED or PLAYING), the state in the reply is the state of the Media Player of table 13.2.2-1
     // and the one that the Media Player keeps, never a value of the media platform (BUFFERING, ENDED, UNKNOWN)
