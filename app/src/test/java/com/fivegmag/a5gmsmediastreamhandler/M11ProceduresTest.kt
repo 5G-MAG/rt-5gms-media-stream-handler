@@ -93,7 +93,7 @@ class M11ProceduresTest {
     // media delivery session that is known to the Media Session Handler." The request cites the session and the service component (table 11.4.1.2-1),
     // and the return value (table 11.4.1.2-2: true if the delivery boost is granted) reaches the application
     @Test
-    fun case_d94e5cf08de2_14fd56492efe_aDeliveryBoostIsRequestedAtM11AndTheAnswerReachesTheApplication() {
+    fun case_d94e5cf08de2_14fd56492efe_d2eb5bdf970c_aDeliveryBoostIsRequestedAtM11AndTheAnswerReachesTheApplication() {
         val answers = ArrayList<DeliveryBoostReply>()
         adapter.networkAssistanceListener = object : NetworkAssistanceListener {
             override fun onDeliveryBoost(reply: DeliveryBoostReply) { answers.add(reply) }

@@ -42,12 +42,12 @@ class ContentDeliveryProtocolsTest {
     }
 
     @Test
-    fun case_09c6e68dfd22_thePreferredProtocolOfTheListIsHttp1_1WhenItComesFirst() {
+    fun case_09c6e68dfd22_5480c2ba58f2_thePreferredProtocolOfTheListIsHttp1_1WhenItComesFirst() {
         assertEquals(Protocol.HTTP_1_1, protocolOf(listOf(DeliveryProtocols.HTTP_1_1, DeliveryProtocols.HTTP_2)))
     }
 
     @Test
-    fun case_09c6e68dfd22_theServerOffersHttp2AndTheListAsksForItFirst() {
+    fun case_09c6e68dfd22_5480c2ba58f2_theServerOffersHttp2AndTheListAsksForItFirst() {
         assertEquals(Protocol.HTTP_2, protocolOf(listOf(DeliveryProtocols.HTTP_2, DeliveryProtocols.HTTP_1_1)))
     }
 
@@ -58,7 +58,7 @@ class ContentDeliveryProtocolsTest {
     }
 
     @Test
-    fun case_c1fbb3cc9138_withoutADesiredConfigurationTheMediaPlayerNegotiatesAsItDid() {
+    fun case_c1fbb3cc9138_5480c2ba58f2_withoutADesiredConfigurationTheMediaPlayerNegotiatesAsItDid() {
         assertEquals(Protocol.HTTP_2, protocolOf(null))
     }
 

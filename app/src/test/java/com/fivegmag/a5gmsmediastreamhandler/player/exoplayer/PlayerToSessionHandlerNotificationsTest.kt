@@ -178,7 +178,7 @@ class PlayerToSessionHandlerNotificationsTest {
     // long, with a minimum buffer time of one second and one Period. TS 26.501 clause 5.7.4: "10: The Media Player notifies the Media Session Handler about the
     // MPD. The notification may contain parameters from the MPD." The notification is the one of the player that has processed the manifest
     @Test
-    fun case_a485b093f8ac_6b1b82a1ea4b_thePropertiesOfTheProcessedManifestArePassedToTheMediaSessionHandler() {
+    fun case_a485b093f8ac_6b1b82a1ea4b_7220defa3f99_thePropertiesOfTheProcessedManifestArePassedToTheMediaSessionHandler() {
         triggerPlayback()
         waitFor("have its manifest processed") { harness.sent(SessionHandlerMessageTypes.MANIFEST_NOTIFICATION).isNotEmpty() }
         val manifests = harness.sent(SessionHandlerMessageTypes.MANIFEST_NOTIFICATION)

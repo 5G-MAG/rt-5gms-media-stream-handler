@@ -38,7 +38,7 @@ class CmcdReportingModeTest {
 
     // TS 26.512 V19.3.0 table 12.4-1 and clause 10.5.1: the Service URL, the application, then the Media Player Entry; headers when none says
     @Test
-    fun theModeOfTheServiceUrlTakesPrecedenceOverTheApplicationAndTheEntry() {
+    fun case_755f7899fc56_theModeOfTheServiceUrlTakesPrecedenceOverTheApplicationAndTheEntry() {
         assertEquals(true, ExoPlayerAdapter.getCmcdUsesQueryParameters(ClientDataReportingModes.CMCD_QUERY, false, listOf(headers)))
         assertEquals(false, ExoPlayerAdapter.getCmcdUsesQueryParameters(ClientDataReportingModes.CMCD_HEADERS, true, listOf(query)))
     }
@@ -51,7 +51,7 @@ class CmcdReportingModeTest {
 
     // clause 12.4: without the parameter a directive of the Media Player Entry is honoured
     @Test
-    fun theEntryIsHonouredWhenNothingElseSaysAndHeadersAreTheDefault() {
+    fun case_755f7899fc56_theEntryIsHonouredWhenTheServiceUrlGivesNoModeAndAValueThatIsNoModeIsNotOne() {
         assertEquals(true, ExoPlayerAdapter.getCmcdUsesQueryParameters(null, null, listOf(ClientDataReportingEntry(), query)))
         assertEquals(false, ExoPlayerAdapter.getCmcdUsesQueryParameters(null, null, listOf(headers)))
         assertEquals(false, ExoPlayerAdapter.getCmcdUsesQueryParameters(null, null, emptyList()))
@@ -59,7 +59,7 @@ class CmcdReportingModeTest {
     }
 
     @Test
-    fun theModeAndTheEntriesOfThePlaybackRequestReachThePlayer() {
+    fun case_755f7899fc56_theModeOfThePlaybackRequestReachesThePlayerWithTheEntries() {
         trigger(ClientDataReportingModes.CMCD_QUERY, arrayListOf(headers))
         verify(exactly = 1) { adapter.configureCmcdMediaPlayerEntry(listOf(headers), ClientDataReportingModes.CMCD_QUERY) }
     }

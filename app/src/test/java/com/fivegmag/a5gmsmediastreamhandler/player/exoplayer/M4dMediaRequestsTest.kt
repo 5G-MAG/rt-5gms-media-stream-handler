@@ -265,7 +265,7 @@ class M4dMediaRequestsTest {
     // conveyed in the HTTP header CMCD-Session:sid as specified in table 1 of CTA-5004 [65]." and clause 10.5.1: "In the context of the present document, a
     // Media Player shall support at least the sid key." No CMCD scheme is provisioned, and every media request still carries the sid, and nothing else
     @Test
-    fun case_cbee2d6a3c48_9ab735232ea6_d34782d7085d_55b45f09dc14_everyMediaRequestCarriesTheMediaDeliverySessionIdentifierInCmcdSessionEvenWithoutAProvisionedScheme() {
+    fun case_cbee2d6a3c48_9ab735232ea6_d34782d7085d_55b45f09dc14_7e5339281675_bac4b75ce731_everyMediaRequestCarriesTheMediaDeliverySessionIdentifierInCmcdSessionEvenWithoutAProvisionedScheme() {
         triggerPlayback { playbackRequest() }
         for (request in mediaRequests(2)) {
             assertEquals(mapOf("CMCD-Session" to mapOf("sid" to "mds-1")), byHeader(request))
@@ -388,7 +388,7 @@ class M4dMediaRequestsTest {
 
     // The 3GPP Service URL asks for headers (table 12.4-1), the entry for the query argument: the headers are used
     @Test
-    fun case_ce34d470969a_theModeOfTheServiceUrlTakesPrecedenceOverTheModeOfTheMediaPlayerEntry() {
+    fun case_ce34d470969a_755f7899fc56_theModeOfTheServiceUrlTakesPrecedenceOverTheModeOfTheMediaPlayerEntry() {
         triggerPlayback {
             playbackRequest(
                 schemes = listOf(cmcd(CmcdSchemes.SESSION)), mode = ClientDataReportingModes.CMCD_HEADERS, entries = listOf(ClientDataReportingEntry(mode = ClientDataReportingModes.CMCD_QUERY))
@@ -477,7 +477,7 @@ class M4dMediaRequestsTest {
     // provided by the 5GMS Client at reference point M4." The Service URL asks for the query argument: the media requests carry the CMCD query argument and no
     // CMCD header (the other mode is that of the tests of the precedence)
     @Test
-    fun case_4610600fbfa5_theClientDataReportingModeOfTheServiceUrlSelectsTheQueryArgumentInsteadOfTheHeaders() {
+    fun case_4610600fbfa5_755f7899fc56_theClientDataReportingModeOfTheServiceUrlSelectsTheQueryArgumentInsteadOfTheHeaders() {
         triggerPlayback { playbackRequest(schemes = listOf(cmcd(CmcdSchemes.SESSION)), mode = ClientDataReportingModes.CMCD_QUERY) }
         for (request in mediaRequests(2)) {
             assertTrue(byHeader(request).isEmpty())
